@@ -1,0 +1,372 @@
+<!-- Tarjeta navideña original de Andrés Hincapie Ruiz (A.HRZ).
+ # Adaptado para un mensaje por DarkHob -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a231e">
+    <title>Un regalo para Natalie</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: system-ui, sans-serif;
+            color: #fff2dc;
+            background: #0a231e;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; overflow-x: hidden; }
+
+        main {
+            position: relative;
+            display: grid;
+            place-items: center;
+            min-height: 100svh;
+            padding: clamp(0.8rem, 5vw, 4rem);
+            background: radial-gradient(ellipse at 78% 25%, #234c39, transparent 60%),
+                radial-gradient(ellipse at 12% 95%, #183c34, transparent 58%), #0a231e;
+        }
+
+        .postal {
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+            align-items: center;
+            width: min(100%, 67rem);
+            min-height: min(38rem, 82svh);
+            padding: clamp(1.5rem, 5vw, 4.5rem);
+            border: 1px solid #dab87970;
+            border-radius: 2rem;
+            background: #0b251fee;
+            box-shadow: 0 2rem 6rem #061410b0, inset 0 0 7rem #90a97112;
+        }
+
+        .postal::before {
+            content: '';
+            position: absolute;
+            inset: 0.5rem;
+            border: 1px solid #dab87932;
+            border-radius: 1.55rem;
+            pointer-events: none;
+        }
+
+        .portada { position: relative; z-index: 1; }
+
+        .remitente {
+            margin: 1.5rem 0 0;
+            color: #e4c997;
+            font-size: 0.9rem;
+            letter-spacing: 0.1em;
+        }
+
+        h1 {
+            margin: 0;
+            font-family: Georgia, serif;
+            font-size: clamp(2.7rem, 7vw, 5.7rem);
+            font-weight: 400;
+            line-height: 0.99;
+            letter-spacing: -0.06em;
+        }
+
+        h1 em { display: block; color: #f2cc86; font-weight: 400; }
+
+        .escena {
+            position: relative;
+            display: grid;
+            place-items: center;
+            isolation: isolate;
+            min-height: clamp(17rem, 37vw, 26rem);
+        }
+
+        .escena::before {
+            content: '';
+            position: absolute;
+            z-index: -1;
+            width: min(100%, 23rem);
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: radial-gradient(circle, #c6af5c29 0%, #8aa87411 54%, transparent 72%);
+        }
+
+        .boton-regalo {
+            display: grid;
+            justify-items: center;
+            gap: 0.8rem;
+            color: inherit;
+            text-decoration: none;
+            border-radius: 1rem;
+            transition: opacity 380ms ease, transform 380ms ease;
+        }
+
+        .boton-regalo:focus-visible { outline: 2px solid #ffe4aa; outline-offset: 0.4rem; }
+
+        .envoltura {
+            position: relative;
+            display: block;
+            width: clamp(10rem, 25vw, 17rem);
+            aspect-ratio: 1.15;
+            transition: transform 250ms ease;
+        }
+
+        .boton-regalo:is(:hover, :focus-visible) .envoltura { transform: translateY(-0.4rem) rotate(-3deg); }
+
+        .caja, .tapa {
+            position: absolute;
+            display: block;
+            border: 1px solid #ffbd893c;
+            background: repeating-linear-gradient(130deg, #ffb57f13 0 1px, transparent 1px 12px),
+                linear-gradient(117deg, #c34449, #962635 64%, #6e1728);
+        }
+
+        .caja {
+            inset: 43% 11% 9%;
+            border-radius: 0.2rem 0.2rem 0.65rem 0.65rem;
+            box-shadow: inset 0 0.6rem 1.1rem #4b081b52, 0 1.65rem 2.5rem #050d09b0;
+        }
+
+        .caja::after, .tapa::after {
+            content: '';
+            position: absolute;
+            inset: 0 40%;
+            background: linear-gradient(90deg, #c98c40, #ffe2a0 40%, #dfa655);
+        }
+
+        .tapa {
+            inset: 33% 7% 51%;
+            z-index: 2;
+            border-radius: 0.4rem;
+            box-shadow: 0 0.35rem 0.8rem #4f0f218c, inset 0 1px #ffcf9d44;
+        }
+
+        .lazo {
+            position: absolute;
+            z-index: 3;
+            inset: -105% 30% 88%;
+            display: block;
+        }
+
+        .lazo::before, .lazo::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            width: 55%;
+            height: 80%;
+            border: clamp(0.3rem, 1vw, 0.55rem) solid #f2c673;
+            border-radius: 72% 62% 23% 62%;
+            box-shadow: inset 0 0 0.6rem #dca04845;
+        }
+
+        .lazo::before { left: 0; transform: rotate(20deg); }
+        .lazo::after { right: 0; transform: scaleX(-1) rotate(20deg); }
+
+        .destello {
+            position: absolute;
+            inset: 18% 7% 24%;
+            z-index: 1;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fff4b5, #f8c36a9c 28%, transparent 69%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .rotulo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.65em;
+            padding: 0.8rem 1.35rem;
+            border-radius: 100vw;
+            color: #231b12;
+            background: linear-gradient(120deg, #ffe9b8, #e9bf76);
+            font-size: 0.95rem;
+            font-weight: 680;
+            box-shadow: 0 0.45rem 1.4rem #071611b0;
+        }
+
+        .resplandor {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        .resplandor span {
+            position: absolute;
+            top: var(--y);
+            left: var(--x);
+            color: #ffe3a4;
+            font: var(--size, 0.8rem) Georgia, serif;
+            text-shadow: 0 0 1rem #ffe6ab;
+            animation: titilar 3.1s ease-in-out var(--retraso) infinite alternate;
+        }
+
+        .preparacion {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            align-content: center;
+            justify-items: center;
+            gap: 0.85rem;
+            text-align: center;
+            opacity: 0;
+            transform: translateY(0.8rem);
+            pointer-events: none;
+            transition: opacity 400ms ease, transform 400ms ease;
+        }
+
+        .escena[data-paso] .tapa { animation: abrir 740ms cubic-bezier(0.21, 0.8, 0.25, 1) both; }
+        .escena[data-paso] .destello { animation: brillar 900ms ease-out both; }
+        .escena[data-paso="lista"] .boton-regalo { opacity: 0; transform: scale(0.9); pointer-events: none; }
+        .escena[data-paso="lista"] .preparacion { opacity: 1; transform: none; }
+
+        .noel { position: relative; width: 8.9rem; height: 7rem; }
+        .noel-icono { position: absolute; inset: 0 auto auto 0; font-size: 4.3rem; line-height: 1; }
+
+        .lista {
+            position: absolute;
+            right: 0.2rem;
+            bottom: 0.3rem;
+            width: 4.4rem;
+            height: 5.2rem;
+            border-radius: 0.3rem;
+            transform: rotate(9deg);
+            background: #ffedc7;
+            box-shadow: 0 0.45rem 1rem #081310a6;
+        }
+
+        .lista::before {
+            content: '';
+            position: absolute;
+            inset: 20% 19%;
+            background: repeating-linear-gradient(transparent 0 0.62rem, #99734f7a 0.62rem 0.72rem);
+        }
+
+        .marca {
+            position: absolute;
+            right: 0.5rem;
+            bottom: 0.65rem;
+            color: #236443;
+            font-weight: 800;
+            font-size: 2.4rem;
+            line-height: 1;
+            opacity: 0;
+            transform: scale(0.45);
+            transition: transform 240ms ease, opacity 240ms ease;
+        }
+
+        .escena[data-listo] .marca { opacity: 1; transform: scale(1); }
+        #estado { min-height: 2.4em; max-width: 17rem; margin: 0; color: #ffe9bc; font: 1.2rem Georgia, serif; }
+
+        @keyframes abrir {
+            30% { transform: translateY(-25%) rotate(-6deg); }
+            100% { transform: translate(24%, -165%) rotate(23deg); }
+        }
+
+        @keyframes brillar {
+            0% { transform: scale(0.45); opacity: 0; }
+            45% { opacity: 0.95; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
+
+        @keyframes titilar { from { opacity: 0.3; } to { opacity: 0.95; } }
+
+        @media (max-width: 700px) {
+            .postal { grid-template-columns: minmax(0, 1fr); padding: 2rem 1rem 1rem; min-height: auto; }
+            .portada { text-align: center; }
+            h1 { font-size: clamp(2.9rem, 11vw, 4.5rem); }
+            .remitente { margin-top: 0.9rem; }
+            .escena { margin-top: 0.5rem; }
+            .envoltura { width: clamp(10rem, 48vw, 15rem); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <section class="postal" aria-labelledby="titulo">
+            <div class="portada">
+                <h1 id="titulo">Un regalo <em>para Naty.</em></h1>
+                <p class="remitente">De Jose Rosas</p>
+            </div>
+
+            <div class="escena" id="escena">
+                <div class="resplandor" aria-hidden="true">
+                    <span style="--x:12%;--y:22%;--size:1.2rem;--retraso:-1.3s">✦</span>
+                    <span style="--x:24%;--y:10%;--retraso:-2.2s">✧</span>
+                    <span style="--x:77%;--y:13%;--size:1.55rem;--retraso:-0.4s">✦</span>
+                    <span style="--x:89%;--y:31%;--retraso:-1.7s">✧</span>
+                    <span style="--x:13%;--y:64%;--retraso:-0.7s">✦</span>
+                    <span style="--x:81%;--y:67%;--size:1.15rem;--retraso:-2.8s">✧</span>
+                </div>
+
+                <a href="arbol.html" class="boton-regalo">
+                    <span class="envoltura" aria-hidden="true">
+                        <span class="caja"></span>
+                        <span class="destello"></span>
+                        <span class="tapa"><span class="lazo"></span></span>
+                    </span>
+                    <span class="rotulo">Abrir mi regalo <span aria-hidden="true">&rarr;</span></span>
+                </a>
+
+                <div class="preparacion">
+                    <div class="noel" aria-hidden="true">
+                        <span class="noel-icono">🎅</span>
+                        <span class="lista"><span class="marca">✓</span></span>
+                    </div>
+                    <p id="estado" role="status"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <audio id="melodia" src="melodia.wav" preload="auto"></audio>
+
+    <script>
+        const regalo = document.querySelector('.boton-regalo');
+        const escena = document.getElementById('escena');
+        const estado = document.getElementById('estado');
+        const melodia = document.getElementById('melodia');
+        const temporizadores = [];
+
+        regalo.addEventListener('click', (evento) => {
+            if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            evento.preventDefault();
+            if (escena.dataset.paso) return;
+
+            escena.dataset.paso = 'abriendo';
+            regalo.setAttribute('aria-disabled', 'true');
+            melodia.play().catch(() => {});
+
+            temporizadores.push(window.setTimeout(() => {
+                escena.dataset.paso = 'lista';
+                estado.textContent = 'Papá Noel está revisando su lista…';
+            }, 820));
+
+            temporizadores.push(window.setTimeout(() => {
+                escena.setAttribute('data-listo', '');
+                estado.textContent = '¡Encontró tu regalo, Natalie!';
+            }, 2200));
+
+            temporizadores.push(window.setTimeout(() => window.location.assign(regalo.href), 3400));
+        });
+
+        window.addEventListener('pagehide', () => {
+            melodia.pause();
+            temporizadores.forEach((id) => window.clearTimeout(id));
+            temporizadores.length = 0;
+        });
+
+        window.addEventListener('pageshow', () => {
+            delete escena.dataset.paso;
+            escena.removeAttribute('data-listo');
+            regalo.removeAttribute('aria-disabled');
+            estado.textContent = '';
+            melodia.currentTime = 0;
+        });
+    </script>
+</body>
+</html>
