@@ -193,7 +193,7 @@
             align-items: flex-end;
             justify-content: center;
             gap: clamp(0.75rem, 2.5vw, 1.75rem);
-            padding: 0.15rem 0.75rem 0.25rem;
+            padding: 0.55rem 0.75rem 0.3rem;
             pointer-events: none;
         }
 
@@ -205,14 +205,38 @@
             color: #f9edd7;
             text-decoration: none;
             pointer-events: auto;
+            transform-origin: center bottom;
+            will-change: transform, filter;
+            animation: salto-regalo 3.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) var(--retraso, 0s) infinite;
             transition: transform 220ms ease, filter 220ms ease;
+        }
+
+        .regalito::before {
+            content: '✦';
+            position: absolute;
+            top: -0.45rem;
+            right: -0.38rem;
+            z-index: 4;
+            color: var(--lazo2, #ffe7a3);
+            font-size: 0.8rem;
+            line-height: 1;
+            text-shadow: 0 0 8px var(--brillo, rgba(125, 211, 252, 0.8));
+            pointer-events: none;
+            animation: destello-regalito 2.4s ease-in-out var(--retraso, 0s) infinite;
         }
 
         .regalito:hover,
         .regalito:focus-visible,
         .regalito[aria-pressed="true"] {
-            transform: translateY(-0.32rem);
-            filter: drop-shadow(0 0 0.75rem var(--brillo, rgba(125, 211, 252, 0.55)));
+            animation: none;
+            transform: translateY(-0.38rem) scale(1.06);
+            filter: drop-shadow(0 0 0.95rem var(--brillo, rgba(125, 211, 252, 0.7)));
+        }
+
+        .regalito:hover::before,
+        .regalito:focus-visible::before,
+        .regalito[aria-pressed="true"]::before {
+            animation-duration: 1.1s;
         }
 
         .regalito:focus-visible {
@@ -244,11 +268,14 @@
             border: 1px solid rgba(255, 255, 255, 0.26);
             background: linear-gradient(125deg, var(--c1), var(--c2));
             box-shadow: 0 0.15rem 0.45rem rgba(0, 0, 0, 0.5);
+            transform-origin: center bottom;
+            animation: guino-tapita 3.6s ease-in-out var(--retraso, 0s) infinite;
             transition: transform 220ms ease;
         }
 
         .regalito:is(:hover, :focus-visible, [aria-pressed="true"]) .tapita {
-            transform: translateY(-0.22rem) rotate(-7deg);
+            animation: none;
+            transform: translateY(-0.26rem) rotate(-8deg);
         }
 
         .cajita::after,
@@ -290,7 +317,8 @@
             --c2: #581c87;
             --lazo1: #38bdf8;
             --lazo2: #bae6fd;
-            --brillo: rgba(192, 132, 252, 0.7);
+            --brillo: rgba(192, 132, 252, 0.78);
+            --retraso: 0s;
         }
 
         .regalo-ramo {
@@ -298,7 +326,8 @@
             --c2: #831843;
             --lazo1: #a855f7;
             --lazo2: #e9d5ff;
-            --brillo: rgba(244, 114, 182, 0.7);
+            --brillo: rgba(244, 114, 182, 0.78);
+            --retraso: -2.4s;
         }
 
         .regalo-cancion {
@@ -306,7 +335,66 @@
             --c2: #0c4a6e;
             --lazo1: #34d399;
             --lazo2: #a7f3d0;
-            --brillo: rgba(56, 189, 248, 0.7);
+            --brillo: rgba(56, 189, 248, 0.78);
+            --retraso: -1.2s;
+        }
+
+        @keyframes salto-regalo {
+            0%, 38%, 100% {
+                transform: translateY(0) scale(1, 1) rotate(0deg);
+                filter: drop-shadow(0 0 0.3rem rgba(0, 0, 0, 0));
+            }
+            6% {
+                transform: translateY(0.06rem) scale(1.07, 0.92) rotate(0deg);
+            }
+            13% {
+                transform: translateY(-0.46rem) scale(0.96, 1.06) rotate(-7deg);
+                filter: drop-shadow(0 0 0.8rem var(--brillo, rgba(125, 211, 252, 0.65)));
+            }
+            20% {
+                transform: translateY(-0.22rem) scale(1.01, 0.99) rotate(6deg);
+                filter: drop-shadow(0 0 0.65rem var(--brillo, rgba(125, 211, 252, 0.5)));
+            }
+            27% {
+                transform: translateY(0.02rem) scale(1.04, 0.96) rotate(-3deg);
+            }
+            33% {
+                transform: translateY(-0.08rem) scale(0.99, 1.01) rotate(2deg);
+            }
+        }
+
+        @keyframes guino-tapita {
+            0%, 38%, 100% {
+                transform: translateY(0) rotate(0deg);
+            }
+            12% {
+                transform: translateY(-0.28rem) rotate(-10deg);
+            }
+            20% {
+                transform: translateY(-0.18rem) rotate(8deg);
+            }
+            28% {
+                transform: translateY(-0.03rem) rotate(-2deg);
+            }
+        }
+
+        @keyframes destello-regalito {
+            0%, 100% {
+                opacity: 0.2;
+                transform: scale(0.75) translateY(0.08rem);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.18) translateY(-0.18rem);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .regalito,
+            .regalito::before,
+            .tapita {
+                animation: none !important;
+            }
         }
 
         .aviso {
@@ -1360,14 +1448,14 @@
             botonMusica.hidden = false;
             musica.preload = 'auto';
             musica.volume = VOLUMEN_OBJETIVO;
-            musica.src = 'cancion.mp4';
+            musica.src = 'cancion.mp3';
 
             function actualizarBotonMusica() {
                 if (errorAudio) {
                     botonMusica.textContent = '🔇';
                     botonMusica.setAttribute('aria-pressed', 'false');
-                    botonMusica.setAttribute('aria-label', 'No se encontró cancion.mp4');
-                    botonMusica.title = 'No se encontró cancion.mp4';
+                    botonMusica.setAttribute('aria-label', 'No se encontró cancion.mp3');
+                    botonMusica.title = 'No se encontró cancion.mp3';
                     return;
                 }
                 const reproduciendo = !musica.paused && !musica.muted;

@@ -499,7 +499,7 @@
         title="Pausar música" hidden>🔊</button>
 
     <audio id="melodia" src="melodia.wav" preload="auto"></audio>
-    <audio id="musica" src="cancion.mp4" loop preload="auto"></audio>
+    <audio id="musica" src="cancion.mp3" loop preload="auto"></audio>
 
     <script>
         const mainPostal = document.querySelector('main');
@@ -531,8 +531,8 @@
             if (errorAudio) {
                 botonMusica.textContent = '🔇';
                 botonMusica.setAttribute('aria-pressed', 'false');
-                botonMusica.setAttribute('aria-label', 'No se encontró cancion.mp4');
-                botonMusica.title = 'No se encontró cancion.mp4';
+                botonMusica.setAttribute('aria-label', 'No se encontró cancion.mp3');
+                botonMusica.title = 'No se encontró cancion.mp3';
                 return;
             }
             const reproduciendo = !musica.paused && !musica.muted;
