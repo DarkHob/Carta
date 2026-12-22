@@ -2,11 +2,12 @@
  # Adaptado para un mensaje por DarkHob -->
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#06080d">
-    <title>Un regalo para Natalie</title>
+    <title>Un regalo para Nayjaby</title>
     <style>
         :root {
             color-scheme: dark;
@@ -15,8 +16,14 @@
             background: #06080d;
         }
 
-        * { box-sizing: border-box; }
-        body { margin: 0; overflow-x: hidden; }
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow-x: hidden;
+        }
 
         main {
             position: relative;
@@ -51,7 +58,10 @@
             pointer-events: none;
         }
 
-        .portada { position: relative; z-index: 1; }
+        .portada {
+            position: relative;
+            z-index: 1;
+        }
 
         .remitente {
             margin: 1.5rem 0 0;
@@ -69,7 +79,12 @@
             letter-spacing: -0.04em;
         }
 
-        h1 em { display: block; color: #7dd3fc; font-style: normal; font-weight: 600; }
+        h1 em {
+            display: block;
+            color: #7dd3fc;
+            font-style: normal;
+            font-weight: 600;
+        }
 
         .escena {
             position: relative;
@@ -99,7 +114,10 @@
             transition: opacity 380ms ease, transform 380ms ease;
         }
 
-        .boton-regalo:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 0.4rem; }
+        .boton-regalo:focus-visible {
+            outline: 2px solid #7dd3fc;
+            outline-offset: 0.4rem;
+        }
 
         .envoltura {
             position: relative;
@@ -109,9 +127,12 @@
             transition: transform 250ms ease;
         }
 
-        .boton-regalo:is(:hover, :focus-visible) .envoltura { transform: translateY(-0.4rem) rotate(-3deg); }
+        .boton-regalo:is(:hover, :focus-visible) .envoltura {
+            transform: translateY(-0.4rem) rotate(-3deg);
+        }
 
-        .caja, .tapa {
+        .caja,
+        .tapa {
             position: absolute;
             display: block;
             border: 1px solid #a78bfa44;
@@ -125,7 +146,8 @@
             box-shadow: inset 0 0.6rem 1.1rem #1e1b4b75, 0 1.65rem 2.5rem #020409d0;
         }
 
-        .caja::after, .tapa::after {
+        .caja::after,
+        .tapa::after {
             content: '';
             position: absolute;
             inset: 0 40%;
@@ -146,7 +168,8 @@
             display: block;
         }
 
-        .lazo::before, .lazo::after {
+        .lazo::before,
+        .lazo::after {
             content: '';
             position: absolute;
             bottom: 0;
@@ -157,8 +180,15 @@
             box-shadow: inset 0 0 0.6rem #38bdf845;
         }
 
-        .lazo::before { left: 0; transform: rotate(20deg); }
-        .lazo::after { right: 0; transform: scaleX(-1) rotate(20deg); }
+        .lazo::before {
+            left: 0;
+            transform: rotate(20deg);
+        }
+
+        .lazo::after {
+            right: 0;
+            transform: scaleX(-1) rotate(20deg);
+        }
 
         .destello {
             position: absolute;
@@ -213,13 +243,37 @@
             transition: opacity 400ms ease, transform 400ms ease;
         }
 
-        .escena[data-paso] .tapa { animation: abrir 740ms cubic-bezier(0.21, 0.8, 0.25, 1) both; }
-        .escena[data-paso] .destello { animation: brillar 900ms ease-out both; }
-        .escena[data-paso="lista"] .boton-regalo { opacity: 0; transform: scale(0.9); pointer-events: none; }
-        .escena[data-paso="lista"] .preparacion { opacity: 1; transform: none; }
+        .escena[data-paso] .tapa {
+            animation: abrir 740ms cubic-bezier(0.21, 0.8, 0.25, 1) both;
+        }
 
-        .noel { position: relative; width: 8.9rem; height: 7rem; }
-        .noel-icono { position: absolute; inset: 0 auto auto 0; font-size: 4.3rem; line-height: 1; }
+        .escena[data-paso] .destello {
+            animation: brillar 900ms ease-out both;
+        }
+
+        .escena[data-paso="lista"] .boton-regalo {
+            opacity: 0;
+            transform: scale(0.9);
+            pointer-events: none;
+        }
+
+        .escena[data-paso="lista"] .preparacion {
+            opacity: 1;
+            transform: none;
+        }
+
+        .noel {
+            position: relative;
+            width: 8.9rem;
+            height: 7rem;
+        }
+
+        .noel-icono {
+            position: absolute;
+            inset: 0 auto auto 0;
+            font-size: 4.3rem;
+            line-height: 1;
+        }
 
         .lista {
             position: absolute;
@@ -254,41 +308,100 @@
             transition: transform 240ms ease, opacity 240ms ease;
         }
 
-        .escena[data-listo] .marca { opacity: 1; transform: scale(1); }
-        #estado { min-height: 2.4em; max-width: 17rem; margin: 0; color: #bae6fd; font: 1.05rem ui-monospace, monospace; }
+        .escena[data-listo] .marca {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        #estado {
+            min-height: 2.4em;
+            max-width: 17rem;
+            margin: 0;
+            color: #bae6fd;
+            font: 1.05rem ui-monospace, monospace;
+        }
 
         @keyframes abrir {
-            30% { transform: translateY(-25%) rotate(-6deg); }
-            100% { transform: translate(24%, -165%) rotate(23deg); }
+            30% {
+                transform: translateY(-25%) rotate(-6deg);
+            }
+
+            100% {
+                transform: translate(24%, -165%) rotate(23deg);
+            }
         }
 
         @keyframes brillar {
-            0% { transform: scale(0.45); opacity: 0; }
-            45% { opacity: 0.95; }
-            100% { transform: scale(1.65); opacity: 0; }
+            0% {
+                transform: scale(0.45);
+                opacity: 0;
+            }
+
+            45% {
+                opacity: 0.95;
+            }
+
+            100% {
+                transform: scale(1.65);
+                opacity: 0;
+            }
         }
 
-        @keyframes titilar { from { opacity: 0.3; } to { opacity: 0.95; } }
+        @keyframes titilar {
+            from {
+                opacity: 0.3;
+            }
+
+            to {
+                opacity: 0.95;
+            }
+        }
 
         @media (max-width: 700px) {
-            .postal { grid-template-columns: minmax(0, 1fr); padding: 2rem 1rem 1rem; min-height: auto; }
-            .portada { text-align: center; }
-            h1 { font-size: clamp(2.9rem, 11vw, 4.5rem); }
-            .remitente { margin-top: 0.9rem; }
-            .escena { margin-top: 0.5rem; }
-            .envoltura { width: clamp(10rem, 48vw, 15rem); }
+            .postal {
+                grid-template-columns: minmax(0, 1fr);
+                padding: 2rem 1rem 1rem;
+                min-height: auto;
+            }
+
+            .portada {
+                text-align: center;
+            }
+
+            h1 {
+                font-size: clamp(2.9rem, 11vw, 4.5rem);
+            }
+
+            .remitente {
+                margin-top: 0.9rem;
+            }
+
+            .escena {
+                margin-top: 0.5rem;
+            }
+
+            .envoltura {
+                width: clamp(10rem, 48vw, 15rem);
+            }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { animation: none !important; transition: none !important; }
+
+            *,
+            *::before,
+            *::after {
+                animation: none !important;
+                transition: none !important;
+            }
         }
     </style>
 </head>
+
 <body>
     <main>
         <section class="postal" aria-labelledby="titulo">
             <div class="portada">
-                <h1 id="titulo">Un regalo <em>para Natalie.</em></h1>
+                <h1 id="titulo">Un regalo <em>para Nayjaby.</em></h1>
                 <p class="remitente">De Jose Rosas</p>
             </div>
 
@@ -340,7 +453,7 @@
 
             escena.dataset.paso = 'abriendo';
             regalo.setAttribute('aria-disabled', 'true');
-            melodia.play().catch(() => {});
+            melodia.play().catch(() => { });
 
             temporizadores.push(window.setTimeout(() => {
                 escena.dataset.paso = 'lista';
@@ -349,7 +462,7 @@
 
             temporizadores.push(window.setTimeout(() => {
                 escena.setAttribute('data-listo', '');
-                estado.textContent = '¡Encontró tu regalo, Natalie!';
+                estado.textContent = '¡Encontró tu regalo, Nayjaby!';
             }, 2200));
 
             temporizadores.push(window.setTimeout(() => window.location.assign(regalo.href), 3400));
@@ -370,4 +483,5 @@
         });
     </script>
 </body>
+
 </html>
