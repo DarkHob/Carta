@@ -106,6 +106,45 @@
             outline-offset: 2px;
         }
 
+        .boton-musica {
+            position: fixed;
+            top: 0.65rem;
+            left: 0.65rem;
+            z-index: 20;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #334155;
+            border-radius: 999px;
+            padding: 0.3rem 0.68rem;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(6px);
+            color: #7dd3fc;
+            font: 600 0.85rem/1 ui-monospace, monospace;
+            cursor: pointer;
+            transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+        }
+
+        .boton-musica:hover {
+            background: rgba(30, 41, 59, 0.94);
+            border-color: #7dd3fc;
+            transform: scale(1.05);
+        }
+
+        .boton-musica:focus-visible {
+            outline: 2px solid #7dd3fc;
+            outline-offset: 2px;
+        }
+
+        .boton-musica[aria-pressed="true"] {
+            border-color: rgba(125, 211, 252, 0.55);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
+        }
+
+        .boton-musica[hidden] {
+            display: none;
+        }
+
         .boton-volver {
             border: 1px solid rgba(125, 211, 252, 0.35);
             border-radius: 999px;
@@ -385,6 +424,9 @@
 
 <body>
     <canvas id="nieve-pagina" class="nieve-pagina" aria-hidden="true"></canvas>
+    <button type="button" id="boton-musica" class="boton-musica" aria-pressed="false" aria-label="Reproducir música"
+        title="Reproducir música" hidden>🔇</button>
+    <audio id="musica" loop preload="none"></audio>
     <main>
         <div id="visor" class="visor">
             <div class="escena-arbol" id="escena-arbol">
@@ -1302,6 +1344,84 @@
 
             botonVolver?.addEventListener('click', volverAlArbol);
         }
+
+        (function iniciarMusicaDirecta() {
+            const esEmbebido = new URLSearchParams(window.location.search).get('embebido') === '1';
+            if (esEmbebido) return;
+
+            const musica = document.getElementById('musica');
+            const botonMusica = document.getElementById('boton-musica');
+            if (!musica || !botonMusica) return;
+
+            const VOLUMEN_OBJETIVO = 0.65;
+            let usuarioPauso = false;
+            let errorAudio = false;
+
+            botonMusica.hidden = false;
+            musica.preload = 'auto';
+            musica.volume = VOLUMEN_OBJETIVO;
+            musica.src = 'cancion.mp4';
+
+            function actualizarBotonMusica() {
+                if (errorAudio) {
+                    botonMusica.textContent = '🔇';
+                    botonMusica.setAttribute('aria-pressed', 'false');
+                    botonMusica.setAttribute('aria-label', 'No se encontró cancion.mp4');
+                    botonMusica.title = 'No se encontró cancion.mp4';
+                    return;
+                }
+                const reproduciendo = !musica.paused && !musica.muted;
+                botonMusica.textContent = reproduciendo ? '🔊' : '🔇';
+                botonMusica.setAttribute('aria-pressed', String(reproduciendo));
+                const etiqueta = reproduciendo ? 'Pausar música' : 'Reproducir música';
+                botonMusica.setAttribute('aria-label', etiqueta);
+                botonMusica.title = etiqueta;
+            }
+
+            function intentarReproducir() {
+                if (usuarioPauso || errorAudio || !musica.paused) return;
+                musica.muted = false;
+                musica.volume = VOLUMEN_OBJETIVO;
+                musica.play().then(actualizarBotonMusica).catch(actualizarBotonMusica);
+            }
+
+            function alPrimerGesto(evento) {
+                if (evento.target.closest('#boton-musica')) return;
+                intentarReproducir();
+            }
+
+            musica.addEventListener('error', () => {
+                errorAudio = true;
+                actualizarBotonMusica();
+            });
+            musica.addEventListener('canplay', () => {
+                if (errorAudio) {
+                    errorAudio = false;
+                    actualizarBotonMusica();
+                }
+            });
+            musica.addEventListener('play', actualizarBotonMusica);
+            musica.addEventListener('pause', actualizarBotonMusica);
+
+            botonMusica.addEventListener('click', () => {
+                if (errorAudio) return;
+                if (musica.paused || musica.muted) {
+                    usuarioPauso = false;
+                    musica.muted = false;
+                    musica.volume = VOLUMEN_OBJETIVO;
+                    musica.play().catch(() => { });
+                } else {
+                    usuarioPauso = true;
+                    musica.pause();
+                }
+                actualizarBotonMusica();
+            });
+
+            intentarReproducir();
+            window.addEventListener('pointerdown', alPrimerGesto, { once: true });
+            window.addEventListener('keydown', alPrimerGesto, { once: true });
+            window.addEventListener('pagehide', () => musica.pause());
+        })();
     </script>
 </body>
 
