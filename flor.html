@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pointillism Flower — Animación de Crecimiento</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #000000;
+            color: #e9d8fd;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(circle at 50% 45%, #0c0614 0%, #000000 72%);
+            overflow: hidden;
+        }
+
+        main {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 100vw;
+            height: 100dvh;
+            padding: 0.75rem;
+        }
+
+        canvas {
+            display: block;
+            width: min(94vw, 90dvh, 760px);
+            height: min(94vw, 90dvh, 760px);
+            aspect-ratio: 1;
+            border-radius: 0.75rem;
+            box-shadow: 0 0 60px rgba(170, 90, 230, 0.12);
+        }
+
+        body.embebido {
+            background: transparent;
+        }
+
+        html:has(body.embebido) {
+            background: transparent;
+        }
+
+        body.embebido main {
+            padding: 0;
+        }
+
+        body.embebido canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 0;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <canvas id="lienzo" width="680" height="680" aria-label="Animación puntillista del crecimiento de una flor luminosa"></canvas>
+    </main>
+
+    <script>
+        (() => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('embebido') || window.self !== window.top) {
+                document.body.classList.add('embebido');
+            }
+
+            const W = 680;
+            const H = 680;
+            const CX = W * 0.5;
+            const SEED = 5;
+
+            // Keyframes fieles a flow.py: [t, stem, leaf, bloom, wilt, halo, pollen]
+            const KEYS = [
+                [0.0,  0.00, 0.00, 0.00, 0.0, 0.00, 0.00],
+                [5.0,  0.42, 0.22, 0.00, 0.0, 0.25, 0.00],
+                [10.0, 0.62, 0.42, 0.00, 0.0, 0.50, 0.35],
+                [16.0, 0.80, 0.68, 0.50, 0.0, 0.72, 0.55],
+                [24.0, 1.00, 1.00, 1.00, 0.0, 1.00, 1.00],
+                [30.0, 1.00, 1.00, 1.00, 0.0, 1.00, 1.00],
+                [39.0, 0.98, 0.85, 0.55, 1.0, 0.92, 0.00],
+                [45.0, 0.98, 0.85, 0.55, 1.0, 0.90, 0.00],
+            ];
+            const BLOOM_HOLD_T = 24.5;
+            const FULL_END_T = KEYS[KEYS.length - 1][0];
+
+            // Paletas inspiradas directamente en flow.py
+            const SOIL_PAL = [[34, 25, 20], [50, 36, 28], [68, 50, 37], [92, 69, 51]];
+            const STEM_PAL = [[62, 38, 120], [100, 58, 165], [140, 84, 200]];
+            const STEM_WILT = [[120, 88, 66], [96, 66, 52], [140, 108, 82]];
+            const LEAF_PAL = [[60, 150, 140], [80, 120, 175], [130, 80, 195]];
+            const LEAF_WILT = [[130, 100, 70], [104, 76, 58], [146, 110, 78]];
+            const RIB_PAL = [[210, 180, 255], [170, 230, 220]];
+            const WILT_PAL = [[150, 86, 128], [116, 64, 108], [88, 52, 86]];
+            const RIM_PAL = [[205, 165, 255], [255, 190, 250], [170, 140, 255]];
+            const HI_PAL = [[235, 215, 255], [255, 225, 250]];
+            const GOLD_PAL = [[255, 214, 110], [255, 238, 170], [255, 185, 70]];
+            const STAMEN_PAL = [[255, 240, 255], [255, 215, 235], [255, 195, 225]];
+            const STAMEN_WILT = [[140, 112, 84], [120, 96, 72]];
+
+            const LAYERS = [
+                {
+                    count: 9, len: 126, width: 54, openMin: 0.18, openMax: 1.32, yLift: 0.24,
+                    pal: [[210, 80, 225], [170, 58, 225], [128, 42, 185]]
+                },
+                {
+                    count: 8, len: 108, width: 46, openMin: 0.14, openMax: 1.04, yLift: 0.34,
+                    pal: [[255, 150, 235], [245, 92, 218], [205, 65, 200]]
+                },
+                {
+                    count: 7, len: 90, width: 39, openMin: 0.10, openMax: 0.76, yLift: 0.44,
+                    pal: [[255, 205, 245], [255, 135, 232], [238, 90, 210]]
+                },
+                {
+                    count: 6, len: 74, width: 32, openMin: 0.06, openMax: 0.48, yLift: 0.56,
+                    pal: [[255, 238, 252], [255, 185, 242], [255, 145, 225]]
+                }
+            ];
+
+            // [posTallo, lado, escala, elevación, inclinación]
+            const LEAF_DEFS = [
+                [0.10, +1, 1.00, 0.55, -0.80],
+                [0.16, -1, 0.90, 0.50, -0.85],
+                [0.40, +1, 0.70, 0.95, -0.70],
+                [0.33, -1, 0.62, 0.90, -0.65],
+            ];
+
+            // Generador pseudoaleatorio determinista (Mulberry32)
+            function createRng(seed) {
+                let a = seed >>> 0;
+                return function rand() {
+                    a |= 0;
+                    a = (a + 0x6D2B79F5) | 0;
+                    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            const rng = createRng(SEED);
+
+            function smoothstep(x, a, b) {
+                const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+                return t * t * (3 - 2 * t);
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function lerpColor(c1, c2, t) {
+                return [
+                    c1[0] + (c2[0] - c1[0]) * t,
+                    c1[1] + (c2[1] - c1[1]) * t,
+                    c1[2] + (c2[2] - c1[2]) * t
+                ];
+            }
+
+            function pickPal(pal) {
+                return pal[Math.floor(rng() * pal.length)];
+            }
+
+            function evalKeys(t) {
+                if (t <= KEYS[0][0]) return KEYS[0].slice(1);
+                if (t >= FULL_END_T) return KEYS[KEYS.length - 1].slice(1);
+                for (let i = 0; i < KEYS.length - 1; i++) {
+                    const k0 = KEYS[i];
+                    const k1 = KEYS[i + 1];
+                    if (t >= k0[0] && t <= k1[0]) {
+                        const u = smoothstep(t, k0[0], k1[0]);
+                        return [
+                            lerp(k0[1], k1[1], u),
+                            lerp(k0[2], k1[2], u),
+                            lerp(k0[3], k1[3], u),
+                            lerp(k0[4], k1[4], u),
+                            lerp(k0[5], k1[5], u),
+                            lerp(k0[6], k1[6], u),
+                        ];
+                    }
+                }
+                return KEYS[KEYS.length - 1].slice(1);
+            }
+
+            // Contorno de tierra en la base con montículo bajo el tallo
+            function soilTopY(x) {
+                const nx = (x - CX) / (W * 0.5);
+                const mound = Math.exp(-nx * nx * 18) * 16;
+                const waves = Math.sin(x * 0.032) * 4 + Math.cos(x * 0.087) * 2.5;
+                return H * 0.815 - mound + waves;
+            }
+
+            // 1. Puntos de tierra
+            const soilDots = [];
+            for (let i = 0; i < 6500; i++) {
+                const x = rng() * W;
+                const top = soilTopY(x);
+                const depthBias = Math.pow(rng(), 1.45);
+                const y = top + depthBias * (H * 0.165);
+                const edgeFade = 1 - Math.pow(Math.abs(x - CX) / (W * 0.52), 2.2);
+                const depthFade = 1 - depthBias * 0.88;
+                const alpha = Math.max(0.05, Math.min(1, edgeFade * depthFade * (0.45 + 0.65 * rng())));
+                const col = SOIL_PAL[Math.min(SOIL_PAL.length - 1, Math.floor((1 - depthBias) * (SOIL_PAL.length - 0.1) * rng() + (1 - depthBias) * 1.4))];
+                soilDots.push({ x, y, col, alpha, size: rng() > 0.82 ? 2 : 1 });
+            }
+
+            // 2. Puntos del tallo
+            const stemDots = [];
+            for (let i = 0; i < 2000; i++) {
+                const u = rng();
+                const radial = (rng() - 0.5) * 2;
+                const centerGlow = Math.exp(-radial * radial * 2.2);
+                stemDots.push({
+                    u,
+                    radial,
+                    palIdx: Math.floor(rng() * STEM_PAL.length),
+                    alpha: 0.35 + 0.65 * centerGlow,
+                    highlight: Math.abs(radial) < 0.25 && rng() > 0.65
+                });
+            }
+
+            // 3. Puntos de las 4 hojas
+            const leafData = LEAF_DEFS.map(([pos, side, scale, lift, droop]) => {
+                const dots = [];
+                for (let i = 0; i < 950; i++) {
+                    const isRib = i < 160;
+                    const u = Math.pow(rng(), 0.85);
+                    const v = isRib ? (rng() - 0.5) * 0.08 : (rng() - 0.5) * 2;
+                    const maxW = Math.pow(Math.sin(u * Math.PI), 0.72) * (1 - 0.12 * u);
+                    const edgeWeight = Math.abs(v) > 0.72 ? 1.0 : 0.75;
+                    dots.push({
+                        u,
+                        v,
+                        maxW,
+                        isRib,
+                        palIdx: isRib
+                            ? Math.floor(rng() * RIB_PAL.length)
+                            : Math.min(LEAF_PAL.length - 1, Math.floor((Math.abs(v) * 0.7 + rng() * 0.5) * LEAF_PAL.length)),
+                        alpha: (isRib ? 0.92 : 0.42 + 0.55 * rng()) * edgeWeight,
+                        twinkle: rng() * Math.PI * 2
+                    });
+                }
+                return { pos, side, scale, lift, droop, dots };
+            });
+
+            // 4. Puntos de los pétalos por capa
+            const layerPetals = LAYERS.map((layer, lIdx) => {
+                const petals = [];
+                for (let p = 0; p < layer.count; p++) {
+                    const baseAz = (p / layer.count) * Math.PI * 2 + lIdx * 0.38;
+                    const dots = [];
+                    const nDots = Math.round(280 - lIdx * 24);
+                    for (let i = 0; i < nDots; i++) {
+                        const u = Math.pow(rng(), 0.78);
+                        const rimBias = rng() > 0.68;
+                        const v = rimBias ? (rng() > 0.5 ? 1 : -1) * (0.78 + 0.22 * rng()) : (rng() - 0.5) * 2;
+                        const isHi = u > 0.68 && Math.abs(v) < 0.35 && rng() > 0.55;
+                        dots.push({
+                            u,
+                            v,
+                            rimBias,
+                            isHi,
+                            palIdx: Math.floor(rng() * layer.pal.length),
+                            rimIdx: Math.floor(rng() * RIM_PAL.length),
+                            hiIdx: Math.floor(rng() * HI_PAL.length),
+                            alpha: rimBias ? 0.85 + 0.15 * rng() : 0.48 + 0.48 * rng(),
+                            jitter: (rng() - 0.5) * 2.2
+                        });
+                    }
+                    petals.push({ baseAz, dots });
+                }
+                return { layer, petals };
+            });
+
+            // 5. Estambres y polen dorado en el centro
+            const stamenDots = [];
+            for (let i = 0; i < 360; i++) {
+                const isGold = rng() > 0.36;
+                const angle = rng() * Math.PI * 2;
+                const rad = Math.pow(rng(), 0.65);
+                stamenDots.push({
+                    dx: Math.cos(angle) * rad * 30,
+                    dy: Math.sin(angle) * rad * 15 - rng() * 24,
+                    isGold,
+                    col: isGold ? pickPal(GOLD_PAL) : pickPal(STAMEN_PAL),
+                    wiltCol: pickPal(STAMEN_WILT),
+                    phase: rng() * Math.PI * 2,
+                    size: rng() > 0.7 ? 2 : 1
+                });
+            }
+
+            // 6. Halo de geometría sagrada (Flor de la Vida / Semilla de la Vida)
+            const haloDots = [];
+            const HALO_CY = H * 0.388;
+            const HALO_R = H * 0.252;
+            const haloCircles = [{ cx: CX, cy: HALO_CY, r: HALO_R, count: 440 }];
+            haloCircles.push({ cx: CX, cy: HALO_CY, r: HALO_R * 0.5, count: 220 });
+            for (let k = 0; k < 6; k++) {
+                const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+                haloCircles.push({
+                    cx: CX + Math.cos(a) * HALO_R * 0.5,
+                    cy: HALO_CY + Math.sin(a) * HALO_R * 0.5,
+                    r: HALO_R * 0.5,
+                    count: 190
+                });
+            }
+            for (const c of haloCircles) {
+                for (let i = 0; i < c.count; i++) {
+                    const ang = (i / c.count) * Math.PI * 2 + (rng() - 0.5) * 0.04;
+                    const rJitter = c.r + (rng() - 0.5) * 2.5;
+                    haloDots.push({
+                        x: c.cx + Math.cos(ang) * rJitter,
+                        y: c.cy + Math.sin(ang) * rJitter,
+                        revealOrder: rng(),
+                        col: rng() > 0.72 ? [255, 225, 255] : pickPal(RIM_PAL),
+                        alpha: 0.22 + 0.55 * rng(),
+                        twinkle: rng() * Math.PI * 2,
+                        size: rng() > 0.9 ? 2 : 1
+                    });
+                }
+            }
+
+            // 7. Destellos ambientales flotantes
+            const pollenDots = Array.from({ length: 170 }, () => {
+                const ang = rng() * Math.PI * 2;
+                const rad = (0.15 + 0.95 * Math.pow(rng(), 0.7)) * HALO_R;
+                return {
+                    x: CX + Math.cos(ang) * rad,
+                    y: HALO_CY + Math.sin(ang) * rad,
+                    vx: (rng() - 0.5) * 4,
+                    vy: -(3 + rng() * 7),
+                    phase: rng() * Math.PI * 2,
+                    col: rng() > 0.68 ? pickPal(GOLD_PAL) : pickPal(HI_PAL),
+                    size: rng() > 0.75 ? 2 : 1
+                };
+            });
+
+            // 8. Nombre NAYJABY en matriz ASCII luminosa al terminar de crecer
+            const NAME_TEXT = 'NAYJABY';
+            const GLYPHS_5X7 = {
+                N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+                A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+                Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+                J: ['..###', '....#', '....#', '....#', '#...#', '#...#', '.###.'],
+                B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.']
+            };
+            const NAME_ASCII_CHARS = ['#', '*', '+', ':', '@'];
+            const nameDots = (() => {
+                const cell = 6.2;
+                const gap = 2;
+                const totalCols = NAME_TEXT.length * 5 + (NAME_TEXT.length - 1) * gap;
+                const startX = CX - (totalCols * cell) * 0.5;
+                const startY = 31;
+                const pts = [];
+
+                for (let li = 0; li < NAME_TEXT.length; li++) {
+                    const glyph = GLYPHS_5X7[NAME_TEXT[li]];
+                    const letterOffset = li * (5 + gap);
+                    for (let r = 0; r < 7; r++) {
+                        for (let c = 0; c < 5; c++) {
+                            if (glyph[r][c] !== '#') continue;
+                            const gx = startX + (letterOffset + c + 0.5) * cell;
+                            const gy = startY + (r + 0.5) * cell;
+                            const rowT = r / 6;
+                            const col = rowT < 0.35
+                                ? pickPal(HI_PAL)
+                                : rowT < 0.72
+                                    ? pickPal(RIM_PAL)
+                                    : pickPal(LAYERS[2].pal);
+
+                            pts.push({
+                                x: gx,
+                                y: gy,
+                                col,
+                                char: NAME_ASCII_CHARS[Math.floor(rng() * NAME_ASCII_CHARS.length)],
+                                reveal: Math.min(0.99, (li / NAME_TEXT.length) * 0.72 + rng() * 0.28),
+                                phase: rng() * Math.PI * 2,
+                                isGold: rng() > 0.84
+                            });
+                        }
+                    }
+                }
+                return pts;
+            })();
+
+            // Buffer de píxeles fuera de pantalla para puntillismo luminoso
+            const canvas = document.getElementById('lienzo');
+            const ctx = canvas.getContext('2d');
+            const offscreen = document.createElement('canvas');
+            offscreen.width = W;
+            offscreen.height = H;
+            const offCtx = offscreen.getContext('2d');
+            const imgData = offCtx.createImageData(W, H);
+            const buf = imgData.data;
+
+            function clearBuffer() {
+                buf.fill(0);
+            }
+
+            function finalizeTransparentAlpha() {
+                for (let i = 0; i < buf.length; i += 4) {
+                    const r = buf[i];
+                    const g = buf[i + 1];
+                    const b = buf[i + 2];
+                    const m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                    if (m === 0) {
+                        buf[i + 3] = 0;
+                    } else {
+                        const scale = 255 / m;
+                        buf[i] = Math.min(255, Math.round(r * scale));
+                        buf[i + 1] = Math.min(255, Math.round(g * scale));
+                        buf[i + 2] = Math.min(255, Math.round(b * scale));
+                        buf[i + 3] = m;
+                    }
+                }
+            }
+
+            function addPixel(px, py, r, g, b, weight) {
+                if (px < 0 || px >= W || py < 0 || py >= H) return;
+                const idx = (py * W + px) * 4;
+                buf[idx] = Math.min(255, buf[idx] + r * weight);
+                buf[idx + 1] = Math.min(255, buf[idx + 1] + g * weight);
+                buf[idx + 2] = Math.min(255, buf[idx + 2] + b * weight);
+            }
+
+            // Splat suave puntillista (kernel OFF/D2 estilo flow.py)
+            function splatDot(x, y, col, alpha, size = 1) {
+                const ix = Math.round(x);
+                const iy = Math.round(y);
+                const r = col[0];
+                const g = col[1];
+                const b = col[2];
+
+                addPixel(ix, iy, r, g, b, alpha);
+                if (size >= 1) {
+                    const side = alpha * 0.36;
+                    addPixel(ix - 1, iy, r, g, b, side);
+                    addPixel(ix + 1, iy, r, g, b, side);
+                    addPixel(ix, iy - 1, r, g, b, side);
+                    addPixel(ix, iy + 1, r, g, b, side);
+                }
+                if (size >= 2) {
+                    const diag = alpha * 0.22;
+                    addPixel(ix - 1, iy - 1, r, g, b, diag);
+                    addPixel(ix + 1, iy - 1, r, g, b, diag);
+                    addPixel(ix - 1, iy + 1, r, g, b, diag);
+                    addPixel(ix + 1, iy + 1, r, g, b, diag);
+                }
+            }
+
+            function stemPointAt(u, stemProg, wilt, realTime) {
+                const baseY = soilTopY(CX) + 8;
+                const maxLen = H * 0.365 * stemProg;
+                const sway = Math.sin(realTime * 0.9) * 4.5 * stemProg + wilt * 18;
+                const x = CX + Math.sin(u * Math.PI) * 5 + sway * u * u;
+                const y = baseY - maxLen * u + wilt * 14 * u * u;
+                return [x, y];
+            }
+
+            function renderFrame(simTime, realTime) {
+                clearBuffer();
+                const [stem, leaf, bloom, wilt, halo, pollen] = evalKeys(simTime);
+
+                // 1. Halo de geometría sagrada (detrás de la flor)
+                if (halo > 0.01) {
+                    for (const d of haloDots) {
+                        if (d.revealOrder > halo) continue;
+                        const twinkle = 0.65 + 0.35 * Math.sin(realTime * 2.2 + d.twinkle);
+                        const a = d.alpha * halo * twinkle;
+                        splatDot(d.x, d.y, d.col, a, d.size);
+                    }
+                }
+
+                // 2. Tierra en la base
+                for (const d of soilDots) {
+                    splatDot(d.x, d.y, d.col, d.alpha, d.size);
+                }
+
+                // 3. Tallo
+                if (stem > 0.01) {
+                    const widthBase = 5.4;
+                    const widthTop = 3.6;
+                    for (const d of stemDots) {
+                        if (d.u > 1) continue;
+                        const [sx, sy] = stemPointAt(d.u, stem, wilt, realTime);
+                        const w = lerp(widthBase, widthTop, d.u) * (0.45 + 0.55 * stem);
+                        const baseCol = lerpColor(STEM_PAL[d.palIdx], STEM_WILT[d.palIdx], wilt);
+                        const col = d.highlight && wilt < 0.5 ? RIB_PAL[0] : baseCol;
+                        splatDot(sx + d.radial * w, sy, col, d.alpha, 1);
+                    }
+                }
+
+                // 4. Hojas a lo largo del tallo
+                for (const lf of leafData) {
+                    if (stem < lf.pos) continue;
+                    const g = smoothstep(leaf, lf.pos * 0.45, lf.pos * 0.45 + 0.52);
+                    if (g <= 0.01) continue;
+
+                    const [ax, ay] = stemPointAt(lf.pos / stem, stem, wilt, realTime);
+                    const len = 96 * lf.scale * g;
+                    const wid = 31 * lf.scale * g;
+                    const dirX = lf.side;
+                    const tilt = lf.lift * 0.68 - wilt * 0.35;
+
+                    for (const d of lf.dots) {
+                        const dist = d.u * len;
+                        const arch = Math.sin(d.u * Math.PI * 0.85) * 14 * lf.scale * g;
+                        const px = ax + dirX * dist * Math.cos(tilt * 0.45) + dirX * Math.abs(d.v) * 4;
+                        const py = ay - dist * Math.sin(tilt * 0.85) - arch + d.v * d.maxW * wid * 0.62 - lf.droop * 8 * d.u * d.u;
+
+                        let col;
+                        if (d.isRib) {
+                            col = lerpColor(RIB_PAL[d.palIdx], LEAF_WILT[0], wilt);
+                        } else {
+                            col = lerpColor(LEAF_PAL[d.palIdx], LEAF_WILT[d.palIdx], wilt);
+                        }
+                        const shimmer = 0.85 + 0.15 * Math.sin(realTime * 1.8 + d.twinkle);
+                        splatDot(px, py, col, d.alpha * g * shimmer, d.isRib ? 1 : 1);
+                    }
+                }
+
+                // 5. Cabeza de la flor (pétalos por capas en perspectiva de copa 3D)
+                if (stem > 0.45) {
+                    const budGrow = smoothstep(stem, 0.45, 0.92);
+                    const [hx, hy] = stemPointAt(1.0, stem, wilt, realTime);
+                    const drawItems = [];
+
+                    for (let lIdx = 0; lIdx < layerPetals.length; lIdx++) {
+                        const { layer, petals } = layerPetals[lIdx];
+                        const openAngle = lerp(layer.openMin, layer.openMax, bloom) + wilt * 0.22;
+                        const pLen = layer.len * budGrow * (0.45 + 0.55 * bloom);
+                        const pWid = layer.width * budGrow * (0.45 + 0.55 * bloom);
+
+                        for (const petal of petals) {
+                            const az = petal.baseAz + Math.sin(realTime * 0.4) * 0.05;
+                            const depth = Math.sin(az); // -1 atrás, +1 adelante
+                            drawItems.push({ lIdx, layer, petal, az, depth, openAngle, pLen, pWid });
+                        }
+                    }
+
+                    // Ordeno de atrás hacia adelante combinando profundidad y capa
+                    drawItems.sort((a, b) => (a.depth * 0.85 - a.lIdx * 0.28) - (b.depth * 0.85 - b.lIdx * 0.28));
+
+                    for (const item of drawItems) {
+                        const { layer, petal, az, openAngle, pLen, pWid } = item;
+                        const cosAz = Math.cos(az);
+                        const sinAz = Math.sin(az);
+                        const radialDir = Math.sin(openAngle);
+                        const upDir = Math.cos(openAngle);
+
+                        for (const d of petal.dots) {
+                            const shapeW = Math.pow(Math.sin(d.u * Math.PI), 0.65) * (1 - 0.18 * d.u);
+                            const along = d.u * pLen;
+                            const across = d.v * shapeW * pWid;
+
+                            // Proyección en copa 3D vista ligeramente desde arriba/frente
+                            const rOut = along * radialDir + 8;
+                            const z3 = rOut * sinAz + across * cosAz * 0.25;
+                            const x3 = rOut * cosAz - across * sinAz * 0.65;
+                            const y3 = along * upDir - z3 * 0.26 - layer.yLift * 14 * (1 - d.u);
+
+                            const px = hx + x3 + d.jitter;
+                            const py = hy - y3 + d.jitter;
+
+                            let col;
+                            if (d.isHi && wilt < 0.6) {
+                                col = HI_PAL[d.hiIdx];
+                            } else if (d.rimBias) {
+                                col = lerpColor(RIM_PAL[d.rimIdx], WILT_PAL[0], wilt);
+                            } else {
+                                col = lerpColor(layer.pal[d.palIdx], WILT_PAL[d.palIdx], wilt);
+                            }
+
+                            const depthShade = 0.72 + 0.28 * (sinAz * 0.5 + 0.5);
+                            splatDot(px, py, col, d.alpha * depthShade, d.isHi ? 2 : 1);
+                        }
+                    }
+
+                    // 6. Estambres y polen dorado en el corazón de la flor
+                    if (bloom > 0.2) {
+                        const coreVis = smoothstep(bloom, 0.2, 0.75) * budGrow;
+                        for (const s of stamenDots) {
+                            const pulse = 0.7 + 0.3 * Math.sin(realTime * 3.0 + s.phase);
+                            const col = lerpColor(s.col, s.wiltCol, wilt);
+                            splatDot(
+                                hx + s.dx * coreVis,
+                                hy - 14 * budGrow + s.dy * coreVis,
+                                col,
+                                0.85 * coreVis * pulse,
+                                s.size
+                            );
+                        }
+                    }
+                }
+
+                // 7. Destellos / polen flotando alrededor
+                if (pollen > 0.01) {
+                    for (const p of pollenDots) {
+                        const px = ((p.x + p.vx * realTime) % W + W) % W;
+                        const py = ((p.y + p.vy * realTime) % (H * 0.78) + H * 0.78) % (H * 0.78);
+                        const tw = 0.45 + 0.55 * Math.sin(realTime * 2.8 + p.phase);
+                        splatDot(px, py, p.col, pollen * tw * 0.9, p.size);
+                    }
+                }
+
+                // 8. Resplandor puntillista de NAYJABY cuando termina de crecer
+                const nameProg = smoothstep(simTime, 20.0, 23.8);
+                if (nameProg > 0.01) {
+                    for (const nd of nameDots) {
+                        if (nd.reveal > nameProg) continue;
+                        const appear = smoothstep(nameProg, nd.reveal, Math.min(1, nd.reveal + 0.18));
+                        const tw = 0.75 + 0.25 * Math.sin(realTime * 2.8 + nd.phase);
+                        const baseCol = nd.isGold ? GOLD_PAL[1] : nd.col;
+                        const col = lerpColor(baseCol, WILT_PAL[0], wilt * 0.75);
+                        splatDot(nd.x, nd.y, col, 0.78 * appear * tw * (1 - wilt * 0.55), 2);
+                    }
+                }
+
+                finalizeTransparentAlpha();
+                offCtx.putImageData(imgData, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                ctx.drawImage(offscreen, 0, 0, W, H);
+
+                // Caracteres ASCII nítidos sobre el resplandor puntillista de NAYJABY
+                if (nameProg > 0.01) {
+                    ctx.save();
+                    ctx.font = '700 7.5px ui-monospace, "Cascadia Mono", Consolas, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    for (const nd of nameDots) {
+                        if (nd.reveal > nameProg) continue;
+                        const appear = smoothstep(nameProg, nd.reveal, Math.min(1, nd.reveal + 0.18));
+                        const tw = 0.78 + 0.22 * Math.sin(realTime * 2.8 + nd.phase);
+                        const baseCol = nd.isGold ? GOLD_PAL[2] : nd.col;
+                        const col = lerpColor(baseCol, WILT_PAL[0], wilt * 0.75);
+                        const alpha = 0.92 * appear * tw * (1 - wilt * 0.55);
+                        ctx.fillStyle = `rgba(${Math.round(col[0])}, ${Math.round(col[1])}, ${Math.round(col[2])}, ${alpha.toFixed(2)})`;
+                        ctx.fillText(nd.char, nd.x, nd.y);
+                    }
+                    ctx.restore();
+                }
+            }
+
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            let simTime = reduceMotion.matches ? BLOOM_HOLD_T : 0;
+            const speed = 1.5;
+            let lastMs = performance.now();
+
+            function tick(nowMs) {
+                const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
+                lastMs = nowMs;
+
+                if (!reduceMotion.matches) {
+                    simTime = Math.min(BLOOM_HOLD_T, simTime + dt * speed);
+                }
+
+                renderFrame(simTime, nowMs * 0.001);
+                requestAnimationFrame(tick);
+            }
+
+            requestAnimationFrame(tick);
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ramo de Flores Puntillista</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #000000;
+            color: #e9d8fd;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(circle at 50% 42%, #0e0717 0%, #000000 72%);
+            overflow: hidden;
+        }
+
+        main {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 100vw;
+            height: 100dvh;
+            padding: 0.75rem;
+        }
+
+        canvas {
+            display: block;
+            width: min(94vw, 90dvh, 760px);
+            height: min(94vw, 90dvh, 760px);
+            aspect-ratio: 1;
+            border-radius: 0.75rem;
+            box-shadow: 0 0 60px rgba(190, 95, 235, 0.14);
+        }
+
+        body.embebido,
+        html:has(body.embebido) {
+            background: transparent;
+        }
+
+        body.embebido main {
+            padding: 0;
+        }
+
+        body.embebido canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 0;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <canvas id="lienzo" width="680" height="680" aria-label="Animación puntillista del crecimiento de un ramo de flores luminoso"></canvas>
+    </main>
+
+    <script>
+        (() => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('embebido') || window.self !== window.top) {
+                document.body.classList.add('embebido');
+            }
+
+            const W = 680;
+            const H = 680;
+            const CX = W * 0.5;
+            const SEED = 11;
+            const TOTAL_T = 18.0;
+
+            function createRng(seed) {
+                let a = seed >>> 0;
+                return function rand() {
+                    a |= 0;
+                    a = (a + 0x6D2B79F5) | 0;
+                    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            const rng = createRng(SEED);
+
+            function smoothstep(x, a, b) {
+                const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+                return t * t * (3 - 2 * t);
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function pickPal(pal) {
+                return pal[Math.floor(rng() * pal.length)];
+            }
+
+            const STEM_PAL = [[58, 95, 115], [75, 140, 128], [110, 82, 175]];
+            const LEAF_PAL = [[55, 152, 140], [80, 130, 185], [130, 86, 200]];
+            const RIB_PAL = [[185, 240, 230], [215, 190, 255]];
+            const WRAP_PAL = [[85, 52, 125], [135, 92, 178], [180, 145, 225]];
+            const WRAP_RIM = [[230, 200, 255], [255, 220, 185]];
+            const GOLD_PAL = [[255, 214, 110], [255, 238, 175], [255, 185, 80]];
+            const RIM_PAL = [[220, 185, 255], [255, 205, 248], [190, 165, 255]];
+            const HI_PAL = [[248, 232, 255], [255, 238, 250]];
+            const BREATH_PAL = [[255, 250, 255], [235, 220, 255], [255, 236, 185]];
+
+            // Paletas variadas y luminosas por color (outer, mid, inner, rim)
+            const FLOWER_THEMES = {
+                crimsonRose: {
+                    layers: [
+                        [[118, 14, 32], [168, 22, 46], [92, 10, 24]],
+                        [[225, 36, 68], [195, 28, 56], [156, 18, 42]],
+                        [[255, 96, 124], [242, 56, 88], [212, 34, 66]]
+                    ],
+                    rim: [[255, 175, 192], [255, 212, 222]],
+                    disk: [[82, 14, 24], [135, 24, 42]]
+                },
+                peachRose: {
+                    layers: [
+                        [[195, 72, 62], [162, 52, 48], [225, 98, 78]],
+                        [[255, 138, 108], [242, 106, 84], [255, 168, 130]],
+                        [[255, 214, 182], [255, 184, 150], [255, 152, 120]]
+                    ],
+                    rim: [[255, 238, 216], [255, 212, 190]],
+                    disk: [[135, 58, 38], [185, 86, 52]]
+                },
+                amberGold: {
+                    layers: [
+                        [[205, 122, 16], [238, 166, 28], [175, 96, 10]],
+                        [[255, 202, 44], [255, 174, 30], [232, 144, 20]],
+                        [[255, 242, 142], [255, 218, 92], [255, 192, 56]]
+                    ],
+                    rim: [[255, 248, 198], [255, 232, 142]],
+                    disk: [[74, 40, 14], [122, 72, 22]]
+                },
+                turquoise: {
+                    layers: [
+                        [[22, 122, 172], [32, 164, 195], [16, 88, 142]],
+                        [[62, 208, 235], [46, 180, 216], [90, 226, 245]],
+                        [[182, 246, 255], [132, 230, 250], [92, 212, 242]]
+                    ],
+                    rim: [[220, 252, 255], [172, 240, 255]],
+                    disk: [[24, 88, 125], [255, 220, 125]]
+                },
+                violet: {
+                    layers: [
+                        [[112, 48, 210], [84, 34, 172], [146, 68, 232]],
+                        [[180, 102, 255], [150, 72, 232], [206, 136, 255]],
+                        [[234, 198, 255], [210, 152, 255], [188, 116, 248]]
+                    ],
+                    rim: [[242, 216, 255], [218, 182, 255]],
+                    disk: [[95, 42, 155], [255, 214, 110]]
+                },
+                pearlWhite: {
+                    layers: [
+                        [[162, 184, 218], [196, 214, 240], [136, 156, 192]],
+                        [[226, 238, 252], [206, 224, 246], [244, 248, 255]],
+                        [[255, 255, 255], [245, 248, 255], [232, 240, 255]]
+                    ],
+                    rim: [[255, 255, 255], [224, 242, 255]],
+                    disk: [[215, 145, 28], [255, 210, 72]]
+                },
+                magenta: {
+                    layers: [
+                        [[192, 38, 145], [152, 26, 118], [222, 64, 172]],
+                        [[255, 90, 190], [232, 62, 166], [255, 126, 208]],
+                        [[255, 196, 236], [255, 150, 218], [255, 116, 198]]
+                    ],
+                    rim: [[255, 222, 246], [255, 186, 230]],
+                    disk: [[125, 28, 86], [255, 214, 110]]
+                }
+            };
+
+            const BOUQUET_KNOT_Y = H * 0.635;
+            const BOUQUET_BASE_Y = H * 0.825;
+
+            // Ramo variado: rosas, girasol, margarita blanca, tulipán y loto
+            const FLOWER_DEFS = [
+                // Capullos de rosa arriba
+                { x: CX - 56, y: H * 0.180, scale: 0.46, tilt: -0.24, kind: 'bud', theme: 'crimsonRose', delay: 4.3 },
+                { x: CX + 58, y: H * 0.187, scale: 0.46, tilt: 0.25, kind: 'bud', theme: 'peachRose', delay: 4.7 },
+                // Flores variadas alrededor
+                { x: CX - 116, y: H * 0.270, scale: 0.78, tilt: -0.38, kind: 'tulip', theme: 'violet', delay: 3.3 },
+                { x: CX + 116, y: H * 0.273, scale: 0.78, tilt: 0.36, kind: 'lotus', theme: 'turquoise', delay: 3.6 },
+                { x: CX - 134, y: H * 0.415, scale: 0.76, tilt: -0.52, kind: 'daisy', theme: 'amberGold', delay: 4.0 },
+                { x: CX + 132, y: H * 0.420, scale: 0.78, tilt: 0.48, kind: 'rose', theme: 'magenta', delay: 4.2 },
+                // Pareja central protagonista: Rosa roja + Rosa durazno
+                { x: CX - 34, y: H * 0.310, scale: 0.94, tilt: -0.10, kind: 'rose', theme: 'crimsonRose', delay: 2.5 },
+                { x: CX + 44, y: H * 0.337, scale: 0.86, tilt: 0.14, kind: 'rose', theme: 'peachRose', delay: 3.0 },
+                // Margarita blanca luminosa al frente
+                { x: CX - 2, y: H * 0.465, scale: 0.76, tilt: 0.04, kind: 'daisy', theme: 'pearlWhite', delay: 4.8 }
+            ];
+
+            function makeDotsForPetal(nDots, pal, rimPal, isRose) {
+                const dots = [];
+                for (let i = 0; i < nDots; i++) {
+                    const u = Math.pow(rng(), isRose ? 0.68 : 0.78);
+                    const topRim = isRose && u > 0.84 && rng() > 0.35;
+                    const sideRim = rng() > 0.72;
+                    const rimBias = topRim || sideRim;
+                    const v = sideRim && !topRim
+                        ? (rng() > 0.5 ? 1 : -1) * (0.78 + 0.22 * rng())
+                        : (rng() - 0.5) * 2;
+                    const isHi = !rimBias && u > 0.66 && Math.abs(v) < 0.38 && rng() > 0.58;
+                    const innerShade = isRose ? (0.45 + 0.55 * u) : 1.0;
+                    dots.push({
+                        u,
+                        v,
+                        rimBias,
+                        isHi,
+                        col: isHi ? pickPal(HI_PAL) : rimBias ? pickPal(rimPal) : pickPal(pal),
+                        alpha: (rimBias ? 0.88 + 0.12 * rng() : 0.46 + 0.5 * rng()) * innerShade,
+                        jitter: (rng() - 0.5) * 1.6
+                    });
+                }
+                return dots;
+            }
+
+            // Precalculo cada flor según su especie
+            const flowers = FLOWER_DEFS.map((def, fIdx) => {
+                const theme = FLOWER_THEMES[def.theme];
+                const petals = [];
+                const diskDots = [];
+
+                if (def.kind === 'rose') {
+                    // Espiral áurea de 18 pétalos redondeados
+                    const total = 18;
+                    for (let p = 0; p < total; p++) {
+                        const ring = p / (total - 1);
+                        const baseAz = p * 2.39996 + fIdx * 0.7;
+                        const pal = ring < 0.35 ? theme.layers[2] : ring < 0.72 ? theme.layers[1] : theme.layers[0];
+                        petals.push({
+                            kind: 'rose',
+                            ring,
+                            baseAz,
+                            len: lerp(34, 62, ring),
+                            width: lerp(24, 46, ring),
+                            baseR: 2 + ring * 18,
+                            openMin: lerp(0.05, 0.22, ring),
+                            openMax: lerp(0.18, 1.18, ring),
+                            dots: makeDotsForPetal(Math.round(85 + ring * 35), pal, theme.rim, true)
+                        });
+                    }
+                } else if (def.kind === 'daisy') {
+                    const total = 16;
+                    for (let p = 0; p < total; p++) {
+                        const baseAz = (p / total) * Math.PI * 2 + fIdx * 0.2;
+                        const pal = p % 2 === 0 ? theme.layers[1] : theme.layers[2];
+                        petals.push({
+                            kind: 'daisy',
+                            ring: 0.6,
+                            baseAz,
+                            len: 72,
+                            width: 15,
+                            baseR: 13,
+                            openMin: 0.24,
+                            openMax: 1.32,
+                            dots: makeDotsForPetal(68, pal, theme.rim, false)
+                        });
+                    }
+                    // Disco central de semillas/polen
+                    for (let i = 0; i < 240; i++) {
+                        const a = rng() * Math.PI * 2;
+                        const r = Math.pow(rng(), 0.55) * 16 * def.scale;
+                        const isRing = r > 12 * def.scale;
+                        diskDots.push({
+                            dx: Math.cos(a) * r,
+                            dy: Math.sin(a) * r * 0.55,
+                            col: isRing ? pickPal(GOLD_PAL) : pickPal(theme.disk),
+                            alpha: 0.78 + 0.22 * rng(),
+                            phase: rng() * Math.PI * 2,
+                            size: isRing && rng() > 0.5 ? 2 : 1
+                        });
+                    }
+                } else if (def.kind === 'tulip') {
+                    const whorls = [
+                        { count: 3, offset: 0, len: 76, width: 34, openMin: 0.08, openMax: 0.34, pal: theme.layers[2] },
+                        { count: 3, offset: Math.PI / 3, len: 80, width: 36, openMin: 0.14, openMax: 0.48, pal: theme.layers[1] }
+                    ];
+                    whorls.forEach((w, wIdx) => {
+                        for (let p = 0; p < w.count; p++) {
+                            const baseAz = (p / w.count) * Math.PI * 2 + w.offset + fIdx * 0.2;
+                            petals.push({
+                                kind: 'tulip',
+                                ring: wIdx * 0.5,
+                                baseAz,
+                                len: w.len,
+                                width: w.width,
+                                baseR: 6,
+                                openMin: w.openMin,
+                                openMax: w.openMax,
+                                dots: makeDotsForPetal(145, w.pal, theme.rim, true)
+                            });
+                        }
+                    });
+                } else {
+                    // Loto o capullo de rosa
+                    const layerCfgs = def.kind === 'bud'
+                        ? [
+                            { count: 5, len: 56, width: 28, openMin: 0.06, openMax: 0.28, pal: theme.layers[0] },
+                            { count: 4, len: 46, width: 22, openMin: 0.03, openMax: 0.16, pal: theme.layers[2] }
+                        ]
+                        : [
+                            { count: 8, len: 76, width: 32, openMin: 0.14, openMax: 1.16, pal: theme.layers[0] },
+                            { count: 7, len: 64, width: 27, openMin: 0.10, openMax: 0.84, pal: theme.layers[1] },
+                            { count: 6, len: 52, width: 22, openMin: 0.06, openMax: 0.52, pal: theme.layers[2] }
+                        ];
+                    layerCfgs.forEach((cfg, lIdx) => {
+                        for (let p = 0; p < cfg.count; p++) {
+                            const baseAz = (p / cfg.count) * Math.PI * 2 + lIdx * 0.42 + fIdx * 0.3;
+                            petals.push({
+                                kind: def.kind,
+                                ring: 1 - lIdx * 0.3,
+                                baseAz,
+                                len: cfg.len,
+                                width: cfg.width,
+                                baseR: 5,
+                                openMin: cfg.openMin,
+                                openMax: cfg.openMax,
+                                dots: makeDotsForPetal(def.kind === 'bud' ? 90 : 120, cfg.pal, theme.rim, def.kind === 'bud')
+                            });
+                        }
+                    });
+                }
+
+                const stamens = [];
+                if (def.kind === 'lotus' || def.kind === 'tulip') {
+                    for (let i = 0; i < 85; i++) {
+                        const ang = rng() * Math.PI * 2;
+                        const rad = Math.pow(rng(), 0.65);
+                        stamens.push({
+                            dx: Math.cos(ang) * rad * 16 * def.scale,
+                            dy: Math.sin(ang) * rad * 8 * def.scale - rng() * 14 * def.scale,
+                            col: pickPal(GOLD_PAL),
+                            phase: rng() * Math.PI * 2,
+                            size: rng() > 0.7 ? 2 : 1
+                        });
+                    }
+                }
+
+                // Tallo desde la base del ramo hasta cada flor
+                const stemDots = [];
+                for (let i = 0; i < 320; i++) {
+                    const u = rng();
+                    const radial = (rng() - 0.5) * 2;
+                    stemDots.push({
+                        u,
+                        radial,
+                        col: pickPal(STEM_PAL),
+                        alpha: 0.35 + 0.6 * Math.exp(-radial * radial * 2.2)
+                    });
+                }
+
+                return { def, petals, diskDots, stamens, stemDots };
+            });
+
+            // Hojas envolventes alrededor del ramo
+            const LEAF_SPECS = [
+                { side: -1, ang: -1.15, len: 145, wid: 34, yOff: -12, delay: 1.6 },
+                { side: 1, ang: 1.15, len: 145, wid: 34, yOff: -12, delay: 1.8 },
+                { side: -1, ang: -0.78, len: 155, wid: 36, yOff: -42, delay: 2.0 },
+                { side: 1, ang: 0.78, len: 155, wid: 36, yOff: -42, delay: 2.2 },
+                { side: -1, ang: -0.45, len: 138, wid: 30, yOff: -85, delay: 2.4 },
+                { side: 1, ang: 0.45, len: 138, wid: 30, yOff: -85, delay: 2.5 },
+                { side: -1, ang: -1.38, len: 112, wid: 26, yOff: 8, delay: 2.6 },
+                { side: 1, ang: 1.38, len: 112, wid: 26, yOff: 8, delay: 2.7 }
+            ];
+
+            const leaves = LEAF_SPECS.map((spec) => {
+                const dots = [];
+                for (let i = 0; i < 580; i++) {
+                    const isRib = i < 90;
+                    const u = Math.pow(rng(), 0.85);
+                    const v = isRib ? (rng() - 0.5) * 0.08 : (rng() - 0.5) * 2;
+                    const maxW = Math.pow(Math.sin(u * Math.PI), 0.72) * (1 - 0.14 * u);
+                    dots.push({
+                        u,
+                        v,
+                        maxW,
+                        isRib,
+                        col: isRib
+                            ? pickPal(RIB_PAL)
+                            : LEAF_PAL[Math.min(LEAF_PAL.length - 1, Math.floor((Math.abs(v) * 0.7 + rng() * 0.5) * LEAF_PAL.length))],
+                        alpha: isRib ? 0.9 : (0.38 + 0.55 * rng()) * (Math.abs(v) > 0.72 ? 1 : 0.75),
+                        twinkle: rng() * Math.PI * 2
+                    });
+                }
+                return { spec, dots };
+            });
+
+            // Flores pequeñas de gipsofila ("velo de novia") alrededor de la copa
+            const breathDots = [];
+            for (let c = 0; c < 34; c++) {
+                const ang = -Math.PI * 0.92 + (c / 33) * Math.PI * 0.84 + (rng() - 0.5) * 0.14;
+                const rad = 115 + rng() * 90;
+                const bx = CX + Math.cos(ang) * rad * 1.12;
+                const by = H * 0.43 + Math.sin(ang) * rad * 0.85;
+                const delay = 3.6 + rng() * 3.2;
+                for (let k = 0; k < 14; k++) {
+                    const a = rng() * Math.PI * 2;
+                    const r = rng() * 7;
+                    breathDots.push({
+                        x: bx + Math.cos(a) * r,
+                        y: by + Math.sin(a) * r,
+                        col: pickPal(BREATH_PAL),
+                        alpha: 0.45 + 0.5 * rng(),
+                        delay,
+                        twinkle: rng() * Math.PI * 2
+                    });
+                }
+            }
+
+            // Envoltorio cónico traslúcido y lazo dorado del ramo
+            const wrapDots = [];
+            for (let i = 0; i < 3200; i++) {
+                const u = rng(); // 0 = base abajo, 1 = borde superior del papel
+                const y = lerp(BOUQUET_BASE_Y, H * 0.47, u);
+                const halfW = u < 0.35
+                    ? lerp(20, 44, u / 0.35)
+                    : lerp(26, 152, (u - 0.35) / 0.65);
+                const v = (rng() - 0.5) * 2;
+                const isEdge = Math.abs(v) > 0.91 || u > 0.96;
+                const fold = 0.6 + 0.4 * Math.sin(v * 7.5);
+                const x = CX + v * halfW + Math.sin(u * Math.PI) * v * 8;
+                wrapDots.push({
+                    x,
+                    y: y - (1 - Math.abs(v)) * 12 * u,
+                    u,
+                    col: isEdge ? pickPal(WRAP_RIM) : pickPal(WRAP_PAL),
+                    alpha: (isEdge ? 0.78 : 0.22 + 0.32 * fold) * (0.4 + 0.6 * u),
+                    size: isEdge && rng() > 0.55 ? 2 : 1
+                });
+            }
+
+            // Lazo dorado en la cintura del ramo
+            const bowDots = [];
+            for (let i = 0; i < 520; i++) {
+                const mode = rng();
+                let dx = 0, dy = 0;
+                if (mode < 0.35) {
+                    // Banda horizontal
+                    dx = (rng() - 0.5) * 56;
+                    dy = (rng() - 0.5) * 12;
+                } else if (mode < 0.75) {
+                    // Orejas del lazo
+                    const side = rng() > 0.5 ? 1 : -1;
+                    const t = rng() * Math.PI * 2;
+                    const rr = Math.pow(rng(), 0.5);
+                    dx = side * (16 + Math.cos(t) * 18 * rr);
+                    dy = -4 + Math.sin(t) * 12 * rr + side * Math.cos(t) * 4;
+                } else {
+                    // Cintas colgantes
+                    const side = rng() > 0.5 ? 1 : -1;
+                    const s = rng();
+                    dx = side * (8 + s * 28) + (rng() - 0.5) * 6;
+                    dy = 4 + s * 46;
+                }
+                bowDots.push({
+                    x: CX + dx,
+                    y: BOUQUET_KNOT_Y + dy,
+                    col: pickPal(GOLD_PAL),
+                    alpha: 0.58 + 0.42 * rng(),
+                    phase: rng() * Math.PI * 2,
+                    size: rng() > 0.6 ? 2 : 1
+                });
+            }
+
+            // Halo de geometría sagrada detrás del ramo
+            const haloDots = [];
+            const HALO_CY = H * 0.355;
+            const HALO_R = H * 0.285;
+            const haloCircles = [
+                { cx: CX, cy: HALO_CY, r: HALO_R, count: 480 },
+                { cx: CX, cy: HALO_CY, r: HALO_R * 0.5, count: 220 }
+            ];
+            for (let k = 0; k < 6; k++) {
+                const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+                haloCircles.push({
+                    cx: CX + Math.cos(a) * HALO_R * 0.5,
+                    cy: HALO_CY + Math.sin(a) * HALO_R * 0.5,
+                    r: HALO_R * 0.5,
+                    count: 190
+                });
+            }
+            for (const c of haloCircles) {
+                for (let i = 0; i < c.count; i++) {
+                    const ang = (i / c.count) * Math.PI * 2 + (rng() - 0.5) * 0.035;
+                    const rJ = c.r + (rng() - 0.5) * 2.5;
+                    haloDots.push({
+                        x: c.cx + Math.cos(ang) * rJ,
+                        y: c.cy + Math.sin(ang) * rJ,
+                        reveal: rng(),
+                        col: rng() > 0.72 ? [255, 225, 255] : pickPal(RIM_PAL),
+                        alpha: 0.20 + 0.48 * rng(),
+                        twinkle: rng() * Math.PI * 2,
+                        size: rng() > 0.9 ? 2 : 1
+                    });
+                }
+            }
+
+            // Destellos ambientales
+            const sparkleDots = Array.from({ length: 160 }, () => {
+                const ang = rng() * Math.PI * 2;
+                const rad = (0.15 + 0.98 * Math.pow(rng(), 0.7)) * HALO_R;
+                return {
+                    x: CX + Math.cos(ang) * rad,
+                    y: HALO_CY + Math.sin(ang) * rad,
+                    vx: (rng() - 0.5) * 4,
+                    vy: -(3 + rng() * 6.5),
+                    phase: rng() * Math.PI * 2,
+                    col: rng() > 0.6 ? pickPal(GOLD_PAL) : pickPal(HI_PAL),
+                    size: rng() > 0.75 ? 2 : 1
+                };
+            });
+
+            // Texto "ESTO ES PARA TI" en estilo ASCII + puntillismo debajo del ramo
+            const PHRASE_TEXT = 'ESTO ES PARA TI';
+            const GLYPHS_5X7 = {
+                E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+                S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+                T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+                O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+                P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+                A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+                R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+                I: ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.']
+            };
+            const PHRASE_ASCII_CHARS = ['#', '*', '+', ':', '@'];
+            const phraseDots = (() => {
+                const cell = 4.9;
+                const charGap = 1.5;
+                const spaceCols = 3.2;
+                let totalCols = 0;
+                for (let i = 0; i < PHRASE_TEXT.length; i++) {
+                    const ch = PHRASE_TEXT[i];
+                    totalCols += ch === ' ' ? spaceCols : 5;
+                    if (i < PHRASE_TEXT.length - 1 && ch !== ' ' && PHRASE_TEXT[i + 1] !== ' ') {
+                        totalCols += charGap;
+                    }
+                }
+
+                const startX = CX - (totalCols * cell) * 0.5;
+                const startY = H * 0.885;
+                const pts = [];
+                let colCursor = 0;
+
+                for (let i = 0; i < PHRASE_TEXT.length; i++) {
+                    const ch = PHRASE_TEXT[i];
+                    if (ch === ' ') {
+                        colCursor += spaceCols;
+                        continue;
+                    }
+                    const glyph = GLYPHS_5X7[ch];
+                    for (let r = 0; r < 7; r++) {
+                        for (let c = 0; c < 5; c++) {
+                            if (glyph[r][c] !== '#') continue;
+                            const gx = startX + (colCursor + c + 0.5) * cell;
+                            const gy = startY + (r + 0.5) * cell;
+                            const rowT = r / 6;
+                            const col = rowT < 0.35
+                                ? pickPal(HI_PAL)
+                                : rowT < 0.72
+                                    ? pickPal(RIM_PAL)
+                                    : pickPal(GOLD_PAL);
+                            pts.push({
+                                x: gx,
+                                y: gy,
+                                col,
+                                char: PHRASE_ASCII_CHARS[Math.floor(rng() * PHRASE_ASCII_CHARS.length)],
+                                reveal: Math.min(0.99, (i / PHRASE_TEXT.length) * 0.75 + rng() * 0.25),
+                                phase: rng() * Math.PI * 2
+                            });
+                        }
+                    }
+                    colCursor += 5 + (i < PHRASE_TEXT.length - 1 && PHRASE_TEXT[i + 1] !== ' ' ? charGap : 0);
+                }
+                return pts;
+            })();
+
+            const canvas = document.getElementById('lienzo');
+            const ctx = canvas.getContext('2d');
+            const offscreen = document.createElement('canvas');
+            offscreen.width = W;
+            offscreen.height = H;
+            const offCtx = offscreen.getContext('2d');
+            const imgData = offCtx.createImageData(W, H);
+            const buf = imgData.data;
+
+            function clearBuffer() {
+                buf.fill(0);
+            }
+
+            function finalizeTransparentAlpha() {
+                for (let i = 0; i < buf.length; i += 4) {
+                    const r = buf[i];
+                    const g = buf[i + 1];
+                    const b = buf[i + 2];
+                    const m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                    if (m === 0) {
+                        buf[i + 3] = 0;
+                    } else {
+                        const scale = 255 / m;
+                        buf[i] = Math.min(255, Math.round(r * scale));
+                        buf[i + 1] = Math.min(255, Math.round(g * scale));
+                        buf[i + 2] = Math.min(255, Math.round(b * scale));
+                        buf[i + 3] = m;
+                    }
+                }
+            }
+
+            function addPixel(px, py, r, g, b, weight) {
+                if (px < 0 || px >= W || py < 0 || py >= H) return;
+                const idx = (py * W + px) * 4;
+                buf[idx] = Math.min(255, buf[idx] + r * weight);
+                buf[idx + 1] = Math.min(255, buf[idx + 1] + g * weight);
+                buf[idx + 2] = Math.min(255, buf[idx + 2] + b * weight);
+            }
+
+            function splatDot(x, y, col, alpha, size = 1) {
+                const ix = Math.round(x);
+                const iy = Math.round(y);
+                const r = col[0], g = col[1], b = col[2];
+
+                addPixel(ix, iy, r, g, b, alpha);
+                if (size >= 1) {
+                    const side = alpha * 0.36;
+                    addPixel(ix - 1, iy, r, g, b, side);
+                    addPixel(ix + 1, iy, r, g, b, side);
+                    addPixel(ix, iy - 1, r, g, b, side);
+                    addPixel(ix, iy + 1, r, g, b, side);
+                }
+                if (size >= 2) {
+                    const diag = alpha * 0.22;
+                    addPixel(ix - 1, iy - 1, r, g, b, diag);
+                    addPixel(ix + 1, iy - 1, r, g, b, diag);
+                    addPixel(ix - 1, iy + 1, r, g, b, diag);
+                    addPixel(ix + 1, iy + 1, r, g, b, diag);
+                }
+            }
+
+            function renderFrame(simTime, realTime) {
+                clearBuffer();
+
+                const haloProg = smoothstep(simTime, 0.2, 8.5);
+                const wrapProg = smoothstep(simTime, 0.0, 3.2);
+                const bowProg = smoothstep(simTime, 1.5, 4.4);
+                const sparkleProg = smoothstep(simTime, 4.5, 13.5);
+                const sway = Math.sin(realTime * 0.85) * 3.5;
+
+                // 1. Halo sagrado
+                if (haloProg > 0.01) {
+                    for (const d of haloDots) {
+                        if (d.reveal > haloProg) continue;
+                        const tw = 0.65 + 0.35 * Math.sin(realTime * 2.1 + d.twinkle);
+                        splatDot(d.x, d.y, d.col, d.alpha * haloProg * tw, d.size);
+                    }
+                }
+
+                // 2. Tallos de cada flor desde la base del ramo
+                for (const fl of flowers) {
+                    const { def, stemDots } = fl;
+                    const stemGrow = smoothstep(simTime, 0.5, def.delay + 1.4);
+                    if (stemGrow <= 0.02) continue;
+
+                    const x0 = CX + (def.x - CX) * 0.08;
+                    const y0 = BOUQUET_BASE_Y - 14;
+                    const x1 = def.x + sway * (0.4 + 0.6 * def.scale);
+                    const y1 = def.y;
+
+                    for (const d of stemDots) {
+                        if (d.u > stemGrow) continue;
+                        const curve = Math.sin(d.u * Math.PI) * (def.x - CX) * 0.14;
+                        const sx = lerp(x0, x1, d.u) - curve;
+                        const sy = lerp(y0, y1, d.u);
+                        const w = 3.2 * (1 - 0.25 * d.u);
+                        splatDot(sx + d.radial * w, sy, d.col, d.alpha, 1);
+                    }
+                }
+
+                // 3. Hojas alrededor del ramo
+                for (const lf of leaves) {
+                    const { spec, dots } = lf;
+                    const g = smoothstep(simTime, spec.delay, spec.delay + 3.8);
+                    if (g <= 0.02) continue;
+
+                    const ax = CX + spec.side * 16 + sway * 0.35;
+                    const ay = BOUQUET_KNOT_Y - 35 + spec.yOff;
+                    const len = spec.len * g;
+                    const wid = spec.wid * g;
+
+                    for (const d of dots) {
+                        const dist = d.u * len;
+                        const rx = Math.sin(spec.ang) * dist;
+                        const ry = -Math.cos(spec.ang) * dist * 0.85;
+                        const perpX = Math.cos(spec.ang);
+                        const perpY = Math.sin(spec.ang);
+                        const px = ax + rx + perpX * d.v * d.maxW * wid * 0.5;
+                        const py = ay + ry + perpY * d.v * d.maxW * wid * 0.5;
+                        const tw = 0.84 + 0.16 * Math.sin(realTime * 1.9 + d.twinkle);
+                        splatDot(px, py, d.col, d.alpha * g * tw, 1);
+                    }
+                }
+
+                // 4. Velo de novia (florecitas blancas y doradas)
+                for (const b of breathDots) {
+                    const g = smoothstep(simTime, b.delay, b.delay + 2.5);
+                    if (g <= 0.02) continue;
+                    const tw = 0.7 + 0.3 * Math.sin(realTime * 2.6 + b.twinkle);
+                    splatDot(b.x + sway * 0.5, b.y, b.col, b.alpha * g * tw, 1);
+                }
+
+                // 5. Envoltorio traslúcido en la parte baja
+                if (wrapProg > 0.01) {
+                    for (const w of wrapDots) {
+                        if (w.u > wrapProg) continue;
+                        splatDot(w.x, w.y, w.col, w.alpha * wrapProg, w.size);
+                    }
+                }
+
+                // 6. Flores del ramo
+                for (const fl of flowers) {
+                    const { def, petals, diskDots, stamens } = fl;
+                    const stemGrow = smoothstep(simTime, 0.5, def.delay + 1.4);
+                    if (stemGrow < 0.82) continue;
+
+                    const bloom = smoothstep(simTime, def.delay + 1.0, def.delay + 7.5);
+                    const budGrow = smoothstep(simTime, def.delay + 0.4, def.delay + 3.2);
+                    const hx = def.x + sway * (0.4 + 0.6 * def.scale);
+                    const hy = def.y;
+
+                    const drawItems = petals.map((petal) => {
+                        const az = petal.baseAz + Math.sin(realTime * 0.4) * 0.04;
+                        return {
+                            petal,
+                            az,
+                            depth: Math.sin(az),
+                            openAngle: lerp(petal.openMin, petal.openMax, bloom),
+                            pLen: petal.len * def.scale * budGrow * (0.42 + 0.58 * bloom),
+                            pWid: petal.width * def.scale * budGrow * (0.42 + 0.58 * bloom)
+                        };
+                    });
+
+                    // Pétalos traseros e internos primero, frontales y externos según ángulo
+                    drawItems.sort((a, b) => (a.depth * 0.75 + a.petal.ring * 0.45) - (b.depth * 0.75 + b.petal.ring * 0.45));
+
+                    const cosTilt = Math.cos(def.tilt);
+                    const sinTilt = Math.sin(def.tilt);
+
+                    for (const item of drawItems) {
+                        const { petal, az, openAngle, pLen, pWid } = item;
+                        const cosAz = Math.cos(az);
+                        const sinAz = Math.sin(az);
+                        const radialDir = Math.sin(openAngle);
+                        const upDir = Math.cos(openAngle);
+                        const depthShade = 0.72 + 0.28 * (sinAz * 0.5 + 0.5);
+
+                        for (const d of petal.dots) {
+                            let shapeW;
+                            let cupCurve = 0;
+                            if (petal.kind === 'rose' || petal.kind === 'bud') {
+                                // Pétalo redondeado ancho en la parte superior (forma de rosa)
+                                shapeW = Math.pow(Math.sin(d.u * Math.PI * 0.88), 0.42) * (0.42 + 0.65 * d.u);
+                                cupCurve = d.u > 0.72 ? (d.u - 0.72) * 18 * def.scale : 0;
+                            } else if (petal.kind === 'tulip') {
+                                // Pétalo en copa cerrada hacia adentro (tulipán)
+                                shapeW = Math.pow(Math.sin(d.u * Math.PI * 0.92), 0.55);
+                                cupCurve = -Math.pow(d.u, 2.2) * 18 * def.scale;
+                            } else {
+                                // Pétalo puntiagudo (loto / margarita)
+                                shapeW = Math.pow(Math.sin(d.u * Math.PI), 0.65) * (1 - 0.18 * d.u);
+                            }
+
+                            const along = d.u * pLen;
+                            const across = d.v * shapeW * pWid;
+
+                            const rOut = along * radialDir + petal.baseR * def.scale + cupCurve;
+                            const z3 = rOut * sinAz + across * cosAz * 0.25;
+                            const xLocal = rOut * cosAz - across * sinAz * 0.65;
+                            const yLocal = along * upDir - z3 * 0.26;
+
+                            const xRot = xLocal * cosTilt + yLocal * sinTilt;
+                            const yRot = -xLocal * sinTilt + yLocal * cosTilt;
+
+                            splatDot(hx + xRot + d.jitter, hy - yRot + d.jitter, d.col, d.alpha * depthShade, d.isHi ? 2 : 1);
+                        }
+                    }
+
+                    // Disco central (girasol / margarita)
+                    if (diskDots.length && budGrow > 0.2) {
+                        for (const dd of diskDots) {
+                            const tw = 0.78 + 0.22 * Math.sin(realTime * 2.5 + dd.phase);
+                            const xRot = dd.dx * cosTilt - dd.dy * sinTilt;
+                            const yRot = dd.dx * sinTilt + dd.dy * cosTilt;
+                            splatDot(
+                                hx + xRot * budGrow,
+                                hy + (-6 * def.scale + yRot) * budGrow,
+                                dd.col,
+                                dd.alpha * budGrow * tw,
+                                dd.size
+                            );
+                        }
+                    }
+
+                    // Polen dorado en el centro (loto / tulipán)
+                    if (stamens.length && bloom > 0.15) {
+                        const coreVis = smoothstep(bloom, 0.15, 0.75) * budGrow;
+                        for (const s of stamens) {
+                            const pulse = 0.7 + 0.3 * Math.sin(realTime * 3.0 + s.phase);
+                            const xRot = s.dx * cosTilt - s.dy * sinTilt;
+                            const yRot = s.dx * sinTilt + s.dy * cosTilt;
+                            splatDot(
+                                hx + xRot * coreVis,
+                                hy + (-10 * def.scale + yRot) * coreVis,
+                                s.col,
+                                0.85 * coreVis * pulse,
+                                s.size
+                            );
+                        }
+                    }
+                }
+
+                // 7. Lazo dorado al frente del envoltorio
+                if (bowProg > 0.01) {
+                    for (const b of bowDots) {
+                        const tw = 0.75 + 0.25 * Math.sin(realTime * 2.8 + b.phase);
+                        splatDot(b.x, b.y, b.col, b.alpha * bowProg * tw, b.size);
+                    }
+                }
+
+                // 8. Destellos flotantes alrededor del ramo
+                if (sparkleProg > 0.01) {
+                    for (const sp of sparkleDots) {
+                        const px = ((sp.x + sp.vx * realTime) % W + W) % W;
+                        const py = ((sp.y + sp.vy * realTime) % (H * 0.85) + H * 0.85) % (H * 0.85);
+                        const tw = 0.45 + 0.55 * Math.sin(realTime * 2.8 + sp.phase);
+                        splatDot(px, py, sp.col, sparkleProg * tw * 0.88, sp.size);
+                    }
+                }
+
+                // 9. Mensaje "ESTO ES PARA TI" debajo del ramo al terminar de crecer
+                const phraseProg = smoothstep(simTime, 13.5, 17.5);
+                if (phraseProg > 0.01) {
+                    for (const pd of phraseDots) {
+                        if (pd.reveal > phraseProg) continue;
+                        const appear = smoothstep(phraseProg, pd.reveal, Math.min(1, pd.reveal + 0.18));
+                        const tw = 0.75 + 0.25 * Math.sin(realTime * 2.8 + pd.phase);
+                        splatDot(pd.x, pd.y, pd.col, 0.78 * appear * tw, 2);
+                    }
+                }
+
+                finalizeTransparentAlpha();
+                offCtx.putImageData(imgData, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                ctx.drawImage(offscreen, 0, 0, W, H);
+
+                if (phraseProg > 0.01) {
+                    ctx.save();
+                    ctx.font = '700 6px ui-monospace, "Cascadia Mono", Consolas, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    for (const pd of phraseDots) {
+                        if (pd.reveal > phraseProg) continue;
+                        const appear = smoothstep(phraseProg, pd.reveal, Math.min(1, pd.reveal + 0.18));
+                        const tw = 0.78 + 0.22 * Math.sin(realTime * 2.8 + pd.phase);
+                        const alpha = 0.92 * appear * tw;
+                        ctx.fillStyle = `rgba(${pd.col[0]}, ${pd.col[1]}, ${pd.col[2]}, ${alpha.toFixed(2)})`;
+                        ctx.fillText(pd.char, pd.x, pd.y);
+                    }
+                    ctx.restore();
+                }
+            }
+
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            let simTime = reduceMotion.matches ? TOTAL_T : 0;
+            const speed = 1.5;
+            let lastMs = performance.now();
+
+            function tick(nowMs) {
+                const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
+                lastMs = nowMs;
+
+                if (!reduceMotion.matches) {
+                    simTime = Math.min(TOTAL_T, simTime + dt * speed);
+                }
+
+                renderFrame(simTime, nowMs * 0.001);
+                requestAnimationFrame(tick);
+            }
+
+            requestAnimationFrame(tick);
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fuegos Artificiales bajo la Nieve</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            background: #03050a;
+            color: #e2e8f0;
+            font-family: ui-monospace, 'Cascadia Mono', 'Fira Code', Consolas, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(circle at 55% 32%, #0b1120 0%, #020307 75%);
+            overflow: hidden;
+        }
+
+        main {
+            display: grid;
+            place-items: center;
+            width: 100vw;
+            height: 100dvh;
+            padding: 0.75rem;
+        }
+
+        canvas {
+            display: block;
+            width: min(94vw, 90dvh, 760px);
+            height: min(94vw, 90dvh, 760px);
+            aspect-ratio: 1;
+            border-radius: 0.75rem;
+        }
+
+        body.embebido,
+        html:has(body.embebido) {
+            background: transparent;
+        }
+
+        body.embebido main {
+            padding: 0;
+        }
+
+        body.embebido canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 0;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <canvas id="lienzo" width="680" height="680" aria-label="Escena puntillista animada de una pareja mirando fuegos artificiales que forman Feliz Navidad Nayjaby junto a un árbol de Navidad y nieve"></canvas>
+    </main>
+
+    <script>
+        (() => {
+            const params = new URLSearchParams(window.location.search);
+            const isEmbedded = params.has('embebido') || window.self !== window.top;
+            if (isEmbedded) {
+                document.body.classList.add('embebido');
+            }
+
+            const W = 680;
+            const H = 680;
+            const TREE_X = W * 0.22;
+            const TREE_TOP_Y = H * 0.27;
+            const TREE_BOT_Y = H * 0.79;
+            const MSG_CX = W * 0.62;
+            const MSG_CY = H * 0.195;
+
+            const canvas = document.getElementById('lienzo');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const offscreen = document.createElement('canvas');
+            offscreen.width = W;
+            offscreen.height = H;
+            const offCtx = offscreen.getContext('2d');
+            const imgData = offCtx.createImageData(W, H);
+            const buf = imgData.data;
+
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+            function createRng(seed) {
+                let a = seed >>> 0;
+                return function rand() {
+                    a |= 0;
+                    a = (a + 0x6D2B79F5) | 0;
+                    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            const rng = createRng(25);
+
+            function smoothstep(x, a, b) {
+                const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+                return t * t * (3 - 2 * t);
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function lerpColor(c1, c2, t) {
+                return [
+                    c1[0] + (c2[0] - c1[0]) * t,
+                    c1[1] + (c2[1] - c1[1]) * t,
+                    c1[2] + (c2[2] - c1[2]) * t
+                ];
+            }
+
+            function pickPal(pal) {
+                return pal[Math.floor(rng() * pal.length)];
+            }
+
+            function clearBuffer() {
+                buf.fill(0);
+            }
+
+            function addPixel(px, py, r, g, b, weight) {
+                if (px < 0 || px >= W || py < 0 || py >= H) return;
+                const idx = (py * W + px) * 4;
+                buf[idx] = Math.min(255, buf[idx] + r * weight);
+                buf[idx + 1] = Math.min(255, buf[idx + 1] + g * weight);
+                buf[idx + 2] = Math.min(255, buf[idx + 2] + b * weight);
+            }
+
+            function splatDot(x, y, col, alpha, size = 1) {
+                const ix = Math.round(x);
+                const iy = Math.round(y);
+                const r = col[0], g = col[1], b = col[2];
+
+                addPixel(ix, iy, r, g, b, alpha);
+                if (size >= 1) {
+                    const side = alpha * 0.36;
+                    addPixel(ix - 1, iy, r, g, b, side);
+                    addPixel(ix + 1, iy, r, g, b, side);
+                    addPixel(ix, iy - 1, r, g, b, side);
+                    addPixel(ix, iy + 1, r, g, b, side);
+                }
+                if (size >= 2) {
+                    const diag = alpha * 0.22;
+                    addPixel(ix - 1, iy - 1, r, g, b, diag);
+                    addPixel(ix + 1, iy - 1, r, g, b, diag);
+                    addPixel(ix - 1, iy + 1, r, g, b, diag);
+                    addPixel(ix + 1, iy + 1, r, g, b, diag);
+                }
+            }
+
+            function finalizeTransparentAlpha() {
+                for (let i = 0; i < buf.length; i += 4) {
+                    const r = buf[i];
+                    const g = buf[i + 1];
+                    const b = buf[i + 2];
+                    const m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                    if (m === 0) {
+                        buf[i + 3] = 0;
+                    } else {
+                        const scale = 255 / m;
+                        buf[i] = Math.min(255, Math.round(r * scale));
+                        buf[i + 1] = Math.min(255, Math.round(g * scale));
+                        buf[i + 2] = Math.min(255, Math.round(b * scale));
+                        buf[i + 3] = m;
+                    }
+                }
+            }
+
+            // Paletas puntillistas
+            const SNOW_GROUND_PAL = [[30, 56, 82], [58, 102, 142], [118, 182, 228], [205, 236, 255]];
+            const TREE_DARK = [12, 46, 34];
+            const TREE_MID = [28, 118, 76];
+            const TREE_BRIGHT = [82, 212, 148];
+            const GOLD_PAL = [[255, 200, 88], [255, 236, 165], [255, 248, 220]];
+            const LIGHT_COLS = [
+                [255, 214, 100],
+                [255, 76, 102],
+                [85, 228, 255],
+                [255, 130, 215],
+                [255, 255, 255]
+            ];
+            const SKY_CITY_PAL = [[22, 34, 54], [38, 56, 82], [58, 78, 112]];
+
+            // 1. Estrellas nocturnas
+            const stars = Array.from({ length: 95 }, () => ({
+                x: rng() * W,
+                y: rng() * (H * 0.62),
+                col: rng() > 0.72 ? [165, 225, 255] : [225, 238, 255],
+                alpha: 0.25 + 0.55 * rng(),
+                phase: rng() * Math.PI * 2
+            }));
+
+            // 2. Horizonte lejano de ciudad puntillista
+            const cityDots = [];
+            let bx = 0;
+            while (bx < W) {
+                const bw = 26 + rng() * 52;
+                const bh = 38 + rng() * 98;
+                const topY = H * 0.72 - bh;
+                const count = Math.floor((bw * bh) / 16);
+                for (let i = 0; i < count; i++) {
+                    const px = bx + rng() * bw;
+                    const py = topY + rng() * bh;
+                    const isEdge = py - topY < 3 || px - bx < 2 || bx + bw - px < 2;
+                    cityDots.push({
+                        x: px,
+                        y: py,
+                        col: isEdge ? SKY_CITY_PAL[2] : pickPal(SKY_CITY_PAL),
+                        alpha: isEdge ? 0.42 : 0.16 + 0.18 * rng()
+                    });
+                }
+                for (let wy = topY + 10; wy < H * 0.70; wy += 11) {
+                    for (let wx = bx + 6; wx < bx + bw - 6; wx += 9) {
+                        if (rng() > 0.56) {
+                            cityDots.push({
+                                x: wx,
+                                y: wy,
+                                col: rng() > 0.35 ? [255, 200, 105] : [145, 205, 245],
+                                alpha: 0.32 + 0.28 * rng()
+                            });
+                        }
+                    }
+                }
+                bx += bw + rng() * 14;
+            }
+
+            // 3. Suelo nevado puntillista
+            function groundTopY(x) {
+                const hill = Math.sin(x * 0.012) * 8 + Math.cos(x * 0.031) * 4;
+                return H * 0.735 + hill;
+            }
+
+            const groundDots = [];
+            for (let i = 0; i < 4800; i++) {
+                const x = rng() * W;
+                const top = groundTopY(x);
+                const depthBias = Math.pow(rng(), 1.35);
+                const y = top + depthBias * (H * 0.24);
+                const edgeFade = 1 - Math.pow(Math.abs(x - W * 0.5) / (W * 0.54), 2.4);
+                const depthFade = 1 - depthBias * 0.85;
+                const alpha = Math.max(0.06, Math.min(1, edgeFade * depthFade * (0.42 + 0.65 * rng())));
+                const idx = Math.min(SNOW_GROUND_PAL.length - 1, Math.floor((1 - depthBias) * 3.2 * rng() + (1 - depthBias)));
+                groundDots.push({
+                    x,
+                    y,
+                    col: SNOW_GROUND_PAL[idx],
+                    alpha,
+                    size: rng() > 0.82 ? 2 : 1,
+                    nearTree: Math.abs(x - TREE_X) < 88 && y < H * 0.86,
+                    nearCouple: x > W * 0.42 && y < H * 0.90
+                });
+            }
+
+            // 4. Árbol de Navidad puntillista a la izquierda
+            const treeDots = [];
+            const treeLights = [];
+            const treeHeight = TREE_BOT_Y - TREE_TOP_Y;
+            for (let i = 0; i < 3600; i++) {
+                const t = Math.pow(rng(), 0.78);
+                const tierWave = (t * 5.2) % 1;
+                const halfW = 5 + t * 92 + (1 - tierWave) * (4 + t * 14);
+                const nx = (rng() - 0.5) * 2;
+                const x = TREE_X + nx * halfW;
+                const y = TREE_TOP_Y + t * treeHeight + (rng() - 0.5) * 5;
+                const shade = Math.max(0.1, Math.min(1, (1 - Math.abs(nx) * 0.65) * (0.65 - nx * 0.25)));
+                let col = lerpColor(TREE_DARK, TREE_MID, shade);
+                if (shade > 0.62 || Math.abs(nx) > 0.82) {
+                    col = lerpColor(col, TREE_BRIGHT, 0.35 + 0.4 * shade);
+                }
+
+                if (t > 0.06 && rng() > 0.93 && Math.abs(nx) < 0.88) {
+                    treeLights.push({
+                        x,
+                        y,
+                        col: pickPal(LIGHT_COLS),
+                        phase: rng() * Math.PI * 2,
+                        size: rng() > 0.45 ? 2 : 1
+                    });
+                } else {
+                    treeDots.push({ x, y, col, alpha: 0.55 + 0.45 * rng(), size: rng() > 0.84 ? 2 : 1 });
+                }
+            }
+
+            // Tronco y estrella del árbol
+            for (let i = 0; i < 240; i++) {
+                treeDots.push({
+                    x: TREE_X + (rng() - 0.5) * 20,
+                    y: TREE_BOT_Y + rng() * 28,
+                    col: lerpColor([62, 34, 16], [148, 92, 44], rng()),
+                    alpha: 0.75,
+                    size: 1
+                });
+            }
+
+            const treeStarDots = [];
+            for (let i = 0; i < 160; i++) {
+                const a = (Math.floor(rng() * 5) / 5) * Math.PI * 2 - Math.PI / 2;
+                const r = rng() * 19;
+                const spread = (rng() - 0.5) * 4;
+                treeStarDots.push({
+                    x: TREE_X + Math.cos(a) * r + spread,
+                    y: TREE_TOP_Y - 10 + Math.sin(a) * r + spread,
+                    col: pickPal(GOLD_PAL),
+                    alpha: 0.75 + 0.25 * rng(),
+                    size: r < 7 ? 2 : 1
+                });
+            }
+
+            // 5. Pareja ("los chicos") en el primer plano derecho mirando hacia arriba
+            const coupleDots = [];
+
+            function addCouplePart(cx, cy, rx, ry, count, pal, tag) {
+                for (let i = 0; i < count; i++) {
+                    const ang = rng() * Math.PI * 2;
+                    const rad = Math.pow(rng(), 0.56);
+                    const dx = Math.cos(ang) * rad;
+                    const dy = Math.sin(ang) * rad;
+                    const isRim = rad > 0.72 || dy < -0.52;
+                    const shade = Math.max(0.15, Math.min(1, 0.72 - dx * 0.22 - dy * 0.18));
+                    const colIdx = Math.min(pal.length - 1, Math.floor(shade * pal.length));
+                    coupleDots.push({
+                        x: cx + dx * rx,
+                        y: cy + dy * ry,
+                        col: pal[colIdx],
+                        alpha: (isRim ? 0.92 : 0.62 + 0.35 * rng()),
+                        isRim,
+                        topArea: dy < -0.25,
+                        tag,
+                        size: isRim && rng() > 0.65 ? 2 : 1
+                    });
+                }
+            }
+
+            const GIRL_X = W * 0.575;
+            const BOY_X = W * 0.685;
+
+            // Chica (izquierda de la pareja: abrigo/suéter rojo cálido, gorro y bufanda)
+            addCouplePart(GIRL_X - 10, H * 0.785, 11, 34, 240, [[22, 30, 48], [38, 52, 78], [62, 82, 112]], 'girl');
+            addCouplePart(GIRL_X + 10, H * 0.785, 11, 34, 240, [[22, 30, 48], [38, 52, 78], [62, 82, 112]], 'girl');
+            addCouplePart(GIRL_X, H * 0.675, 27, 42, 780, [[115, 22, 34], [185, 34, 48], [235, 68, 72], [255, 125, 118]], 'girl');
+            addCouplePart(GIRL_X, H * 0.602, 20, 10, 180, [[165, 55, 24], [235, 105, 48], [255, 165, 105]], 'girl');
+            addCouplePart(GIRL_X + 1, H * 0.562, 17, 17, 300, [[18, 22, 34], [38, 44, 62], [75, 78, 102]], 'girl');
+            addCouplePart(GIRL_X + 1, H * 0.540, 16, 10, 190, [[165, 28, 44], [225, 58, 68], [255, 130, 135]], 'girl');
+
+            // Chico (derecha de la pareja: un poco más alto, chaqueta ámbar-oscura y brazo hacia ella)
+            addCouplePart(BOY_X - 11, H * 0.778, 12, 38, 260, [[16, 22, 38], [30, 42, 66], [52, 68, 98]], 'boy');
+            addCouplePart(BOY_X + 12, H * 0.778, 12, 38, 260, [[16, 22, 38], [30, 42, 66], [52, 68, 98]], 'boy');
+            addCouplePart(BOY_X, H * 0.655, 31, 48, 880, [[28, 36, 54], [54, 64, 86], [148, 86, 28], [218, 138, 48]], 'boy');
+            addCouplePart(W * 0.625, H * 0.642, 22, 11, 200, [[54, 64, 86], [158, 92, 32], [228, 148, 56]], 'boy');
+            addCouplePart(BOY_X - 2, H * 0.542, 19, 19, 340, [[16, 20, 32], [36, 42, 62], [68, 76, 104]], 'boy');
+
+            // 6. Mensaje en el cielo formado por un fuego artificial: FELIZ NAVIDAD / NAYJABY
+            const GLYPHS_5X7 = {
+                F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+                E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+                L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+                I: ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+                Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+                N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+                A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+                V: ['#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
+                D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+                J: ['..###', '....#', '....#', '....#', '#...#', '#...#', '.###.'],
+                B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+                Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..']
+            };
+
+            const MESSAGE_PAL = [
+                [255, 222, 125],
+                [255, 145, 225],
+                [145, 232, 255],
+                [255, 248, 225]
+            ];
+
+            const messageSparks = (() => {
+                const lines = ['FELIZ NAVIDAD', 'NAYJABY'];
+                const cell = 4.35;
+                const charGap = 1.45;
+                const spaceCols = 2.9;
+                const lineGapRows = 3.2;
+                const pts = [];
+
+                function measureLine(str) {
+                    let cols = 0;
+                    for (let i = 0; i < str.length; i++) {
+                        cols += str[i] === ' ' ? spaceCols : 5;
+                        if (i < str.length - 1 && str[i] !== ' ' && str[i + 1] !== ' ') cols += charGap;
+                    }
+                    return cols;
+                }
+
+                const totalH = (lines.length * 7 + (lines.length - 1) * lineGapRows) * cell;
+                const baseStartY = MSG_CY - totalH * 0.5;
+
+                lines.forEach((text, li) => {
+                    const lineCols = measureLine(text);
+                    const startX = MSG_CX - (lineCols * cell) * 0.5;
+                    const startY = baseStartY + li * (7 + lineGapRows) * cell;
+                    let colCur = 0;
+
+                    for (let i = 0; i < text.length; i++) {
+                        const ch = text[i];
+                        if (ch === ' ') {
+                            colCur += spaceCols;
+                            continue;
+                        }
+                        const glyph = GLYPHS_5X7[ch];
+                        for (let r = 0; r < 7; r++) {
+                            for (let c = 0; c < 5; c++) {
+                                if (glyph[r][c] !== '#') continue;
+                                const tx = startX + (colCur + c + 0.5) * cell;
+                                const ty = startY + (r + 0.5) * cell;
+                                // Cada punto del mensaje nace en la explosión central y converge a su letra
+                                const scatterA = rng() * Math.PI * 2;
+                                const scatterD = 25 + rng() * 145;
+                                pts.push({
+                                    tx,
+                                    ty,
+                                    sx: MSG_CX + Math.cos(scatterA) * scatterD,
+                                    sy: MSG_CY + Math.sin(scatterA) * scatterD * 0.68,
+                                    col: li === 1 ? (rng() > 0.35 ? [255, 165, 240] : GOLD_PAL[2]) : pickPal(MESSAGE_PAL),
+                                    phase: rng() * Math.PI * 2,
+                                    size: rng() > 0.6 ? 2 : 1
+                                });
+                            }
+                        }
+                        colCur += 5 + (i < text.length - 1 && text[i + 1] !== ' ' ? charGap : 0);
+                    }
+                });
+
+                return pts;
+            })();
+
+            // 7. Fuegos artificiales puntillistas en el cielo
+            const FW_PALETTES = [
+                { core: [255, 235, 238], mid: [255, 72, 92], tail: [185, 28, 65] },
+                { core: [255, 250, 210], mid: [255, 200, 68], tail: [205, 118, 22] },
+                { core: [230, 252, 255], mid: [72, 215, 255], tail: [24, 128, 210] },
+                { core: [255, 235, 255], mid: [236, 110, 248], tail: [152, 48, 195] }
+            ];
+
+            const fireworks = [];
+            let nextLaunch = 0.2;
+
+            function spawnFirework(tx, ty, palIdx) {
+                const targetX = tx ?? (W * 0.45 + rng() * (W * 0.42));
+                const targetY = ty ?? (H * 0.12 + rng() * (H * 0.24));
+                const pal = FW_PALETTES[palIdx ?? Math.floor(rng() * FW_PALETTES.length)];
+                const rays = 36 + Math.floor(rng() * 16);
+                const particles = [];
+
+                for (let i = 0; i < rays; i++) {
+                    const ang = (i / rays) * Math.PI * 2 + (rng() - 0.5) * 0.12;
+                    const spd = 68 + rng() * 82;
+                    particles.push({
+                        x: targetX,
+                        y: targetY,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        trail: []
+                    });
+                }
+                for (let i = 0; i < 16; i++) {
+                    const ang = (i / 16) * Math.PI * 2;
+                    particles.push({
+                        x: targetX,
+                        y: targetY,
+                        vx: Math.cos(ang) * 48,
+                        vy: Math.sin(ang) * 48,
+                        trail: []
+                    });
+                }
+
+                fireworks.push({
+                    state: 'rocket',
+                    x: targetX + (rng() - 0.5) * 35,
+                    y: H * 0.70,
+                    targetX,
+                    targetY,
+                    age: 0,
+                    life: 2.3 + rng() * 0.6,
+                    pal,
+                    particles
+                });
+            }
+
+            // Estallido inicial inmediato
+            spawnFirework(W * 0.72, H * 0.22, 0);
+            fireworks[0].state = 'burst';
+            for (let step = 0; step < 5; step++) {
+                fireworks[0].age += 0.06;
+                for (const p of fireworks[0].particles) {
+                    p.trail.unshift({ x: p.x, y: p.y });
+                    if (p.trail.length > 7) p.trail.pop();
+                    p.x += p.vx * 0.06;
+                    p.y += p.vy * 0.06;
+                }
+            }
+
+            // 8. Nieve puntillista en escena
+            const snow = Array.from({ length: 130 }, () => ({
+                x: rng() * W,
+                y: rng() * H,
+                speed: 28 + rng() * 38,
+                phase: rng() * Math.PI * 2,
+                alpha: 0.35 + 0.55 * rng(),
+                size: rng() > 0.68 ? 2 : 1
+            }));
+
+            let simClock = reduceMotion.matches ? 8.5 : 0;
+            let lastMs = performance.now();
+
+            function update(dt) {
+                simClock += dt;
+                if (simClock >= nextLaunch) {
+                    // Evito tapar el mensaje cuando ya está formado eligiendo zonas alrededor o más bajas/laterales
+                    const tx = simClock > 5.0
+                        ? (rng() > 0.5 ? W * 0.44 + rng() * 110 : W * 0.74 + rng() * 110)
+                        : undefined;
+                    const ty = simClock > 5.0 ? H * 0.25 + rng() * (H * 0.14) : undefined;
+                    spawnFirework(tx, ty);
+                    nextLaunch = simClock + 1.45 + rng() * 1.1;
+                }
+
+                for (let i = fireworks.length - 1; i >= 0; i--) {
+                    const fw = fireworks[i];
+                    if (fw.state === 'rocket') {
+                        fw.y -= 340 * dt;
+                        fw.x += (fw.targetX - fw.x) * Math.min(1, dt * 4);
+                        if (fw.y <= fw.targetY) {
+                            fw.state = 'burst';
+                            fw.age = 0;
+                        }
+                    } else {
+                        fw.age += dt;
+                        for (const p of fw.particles) {
+                            p.trail.unshift({ x: p.x, y: p.y });
+                            if (p.trail.length > 7) p.trail.pop();
+                            p.x += p.vx * dt;
+                            p.y += p.vy * dt;
+                            p.vx *= Math.pow(0.26, dt);
+                            p.vy = p.vy * Math.pow(0.26, dt) + 34 * dt;
+                        }
+                        if (fw.age > fw.life) fireworks.splice(i, 1);
+                    }
+                }
+
+                for (const f of snow) {
+                    f.y += f.speed * dt;
+                    f.x += Math.sin(simClock * 1.1 + f.phase) * 14 * dt;
+                    if (f.y > H) {
+                        f.y = 0;
+                        f.x = rng() * W;
+                    }
+                    if (f.x < 0) f.x += W;
+                    if (f.x >= W) f.x -= W;
+                }
+            }
+
+            function render(nowMs) {
+                clearBuffer();
+                const time = nowMs * 0.001;
+
+                // Color del fuego artificial activo para reflejos en pareja y nieve
+                let activePal = FW_PALETTES[1];
+                let burstStrength = 0;
+                for (const fw of fireworks) {
+                    if (fw.state === 'burst') {
+                        const fade = Math.max(0, 1 - fw.age / fw.life);
+                        if (fade > burstStrength) {
+                            burstStrength = fade;
+                            activePal = fw.pal;
+                        }
+                    }
+                }
+
+                // 1. Estrellas
+                for (const s of stars) {
+                    const tw = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.9 + s.phase));
+                    splatDot(s.x, s.y, s.col, s.alpha * tw, 1);
+                }
+
+                // 2. Ciudad en el horizonte
+                for (const c of cityDots) {
+                    splatDot(c.x, c.y, c.col, c.alpha, 1);
+                }
+
+                // 3. Fuegos artificiales
+                for (const fw of fireworks) {
+                    if (fw.state === 'rocket') {
+                        splatDot(fw.x, fw.y, fw.pal.core, 0.95, 2);
+                        splatDot(fw.x, fw.y + 7, fw.pal.mid, 0.65, 1);
+                        splatDot(fw.x, fw.y + 14, fw.pal.tail, 0.35, 1);
+                    } else {
+                        const fade = Math.max(0, 1 - fw.age / fw.life);
+                        for (const p of fw.particles) {
+                            for (let ti = p.trail.length - 1; ti >= 0; ti--) {
+                                const tp = p.trail[ti];
+                                const ta = fade * (1 - (ti + 1) / (p.trail.length + 1)) * 0.65;
+                                if (ta > 0.04) {
+                                    splatDot(tp.x, tp.y, ti < 2 ? fw.pal.mid : fw.pal.tail, ta, 1);
+                                }
+                            }
+                            if (fade > 0.06) {
+                                splatDot(p.x, p.y, fade > 0.5 ? fw.pal.core : fw.pal.mid, fade * 0.95, fade > 0.45 ? 2 : 1);
+                            }
+                        }
+                    }
+                }
+
+                // 4. Cohete especial que estalla y forma FELIZ NAVIDAD / NAYJABY en el cielo
+                if (simClock >= 3.8 && simClock < 4.55) {
+                    const rt = (simClock - 3.8) / 0.75;
+                    const ry = lerp(H * 0.70, MSG_CY, smoothstep(rt, 0, 1));
+                    splatDot(MSG_CX, ry, GOLD_PAL[2], 1.0, 2);
+                    splatDot(MSG_CX, ry + 8, GOLD_PAL[0], 0.7, 1);
+                }
+
+                if (simClock >= 4.55) {
+                    const sinceBurst = simClock - 4.55;
+                    const burstOut = smoothstep(sinceBurst, 0.0, 0.55);
+                    const morphIn = smoothstep(sinceBurst, 0.45, 2.25);
+
+                    for (const ms of messageSparks) {
+                        const bx = lerp(MSG_CX, ms.sx, burstOut);
+                        const by = lerp(MSG_CY, ms.sy, burstOut);
+                        const px = lerp(bx, ms.tx, morphIn);
+                        const py = lerp(by, ms.ty, morphIn);
+                        const tw = 0.72 + 0.28 * Math.sin(time * 3.1 + ms.phase);
+                        const alpha = (0.4 + 0.6 * morphIn) * tw;
+                        splatDot(px, py, ms.col, alpha, morphIn > 0.7 ? ms.size : 2);
+                    }
+
+                    // Destello extra en pareja durante la formación del mensaje
+                    if (sinceBurst < 3.0) {
+                        burstStrength = Math.max(burstStrength, 0.85 * (1 - sinceBurst / 3.0));
+                        activePal = FW_PALETTES[3];
+                    }
+                }
+
+                // 5. Suelo nevado con reflejos del árbol y fuegos
+                for (const g of groundDots) {
+                    let col = g.col;
+                    if (g.nearTree) {
+                        col = lerpColor(col, GOLD_PAL[0], 0.22);
+                    } else if (g.nearCouple && burstStrength > 0.15) {
+                        col = lerpColor(col, activePal.mid, burstStrength * 0.28);
+                    }
+                    splatDot(g.x, g.y, col, g.alpha, g.size);
+                }
+
+                // 6. Árbol de Navidad puntillista a la izquierda
+                for (const td of treeDots) {
+                    splatDot(td.x, td.y, td.col, td.alpha, td.size);
+                }
+                for (const tl of treeLights) {
+                    const tw = 0.55 + 0.45 * Math.sin(time * 3.4 + tl.phase);
+                    splatDot(tl.x, tl.y, tl.col, 0.92 * tw, tl.size);
+                }
+                for (const ts of treeStarDots) {
+                    const tw = 0.75 + 0.25 * Math.sin(time * 3.0);
+                    splatDot(ts.x, ts.y, ts.col, ts.alpha * tw, ts.size);
+                }
+
+                // 7. Pareja mirando los fuegos artificiales con iluminación de borde
+                for (const cp of coupleDots) {
+                    let col = cp.col;
+                    if (cp.rim && cp.topArea && burstStrength > 0.15) {
+                        col = lerpColor(col, activePal.mid, burstStrength * 0.65);
+                    }
+                    splatDot(cp.x, cp.y, col, cp.alpha, cp.size);
+                }
+
+                // 8. Nieve puntillista cayendo
+                for (const f of snow) {
+                    splatDot(f.x, f.y, [226, 244, 255], f.alpha, f.size);
+                }
+
+                finalizeTransparentAlpha();
+                offCtx.putImageData(imgData, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                ctx.drawImage(offscreen, 0, 0, W, H);
+            }
+
+            function tick(nowMs) {
+                const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
+                lastMs = nowMs;
+
+                if (!reduceMotion.matches) {
+                    update(dt);
+                }
+                render(nowMs);
+                if (!reduceMotion.matches) {
+                    requestAnimationFrame(tick);
+                }
+            }
+
+            render(performance.now());
+            if (!reduceMotion.matches) {
+                requestAnimationFrame(tick);
+            }
+        })();
+    </script>
+</body>
+</html>
