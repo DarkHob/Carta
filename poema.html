@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Un poema para Nayjaby</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            background: #000000;
+            color: #fce7f3;
+            font-family: ui-monospace, 'Cascadia Mono', 'Fira Code', Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(circle at 50% 45%, #16071c 0%, #05030a 58%, #000000 100%);
+            overflow: hidden;
+        }
+
+        main {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 100vw;
+            height: 100dvh;
+            padding: 0.75rem;
+            overflow: hidden;
+        }
+
+        canvas {
+            position: absolute;
+            display: block;
+            width: min(94vw, 92dvh, 720px);
+            height: min(94vw, 92dvh, 720px);
+            aspect-ratio: 1;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .poema {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(0.18rem, 1.3vmin, 0.48rem);
+            width: min(92vw, 90dvh, 30rem);
+            max-height: 94%;
+            padding: clamp(0.65rem, 3.5vmin, 1.8rem);
+            text-align: center;
+            overflow-wrap: break-word;
+        }
+
+        .ceja {
+            margin: 0 0 clamp(0.35rem, 1.8vmin, 0.8rem);
+            color: #f9a8d4;
+            font-size: clamp(0.62rem, 2.2vmin, 0.78rem);
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            text-shadow: 0 0 12px rgba(244, 114, 182, 0.55);
+            opacity: 0;
+            transform: translateY(8px);
+            animation: revelar 850ms ease forwards;
+            animation-delay: 250ms;
+        }
+
+        .verso {
+            margin: 0;
+            font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+            font-style: italic;
+            font-size: clamp(0.9rem, 3.9vmin, 1.38rem);
+            line-height: 1.38;
+            color: #fdf2f8;
+            text-shadow: 0 1px 12px rgba(2, 4, 12, 0.95), 0 0 18px rgba(244, 114, 182, 0.25);
+            opacity: 0;
+            transform: translateY(10px);
+            animation: revelar 950ms ease forwards;
+            animation-delay: var(--d, 0.8s);
+        }
+
+        .verso-final {
+            color: #fde68a;
+            font-weight: 600;
+            text-shadow: 0 1px 12px rgba(2, 4, 12, 0.95), 0 0 20px rgba(251, 191, 36, 0.45);
+        }
+
+        .separador {
+            margin: clamp(0.2rem, 1.1vmin, 0.48rem) 0;
+            color: #fb7185;
+            font-size: clamp(0.85rem, 3.1vmin, 1.15rem);
+            line-height: 1;
+            text-shadow: 0 0 14px rgba(251, 113, 133, 0.75);
+            opacity: 0;
+            transform: scale(0.7);
+            animation: revelar 700ms ease forwards, latir-corazon 2.2s ease-in-out infinite;
+            animation-delay: 2.8s, 3.5s;
+        }
+
+        .firma {
+            margin: clamp(0.42rem, 2vmin, 0.9rem) 0 0;
+            color: #d8b4fe;
+            font-size: clamp(0.68rem, 2.35vmin, 0.86rem);
+            letter-spacing: 0.06em;
+            text-shadow: 0 0 12px rgba(192, 132, 252, 0.48);
+            opacity: 0;
+            transform: translateY(8px);
+            animation: revelar 900ms ease forwards;
+            animation-delay: 4.8s;
+        }
+
+        body.embebido,
+        html:has(body.embebido) {
+            background: transparent;
+            overflow: hidden;
+        }
+
+        body.embebido main {
+            padding: 0;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        body.embebido canvas {
+            width: min(100vw, 100dvh);
+            height: min(100vw, 100dvh);
+            max-width: 100%;
+            max-height: 100%;
+            aspect-ratio: 1;
+            object-fit: contain;
+        }
+
+        @keyframes revelar {
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes latir-corazon {
+
+            0%,
+            100% {
+                transform: scale(1);
+                text-shadow: 0 0 12px rgba(251, 113, 133, 0.6);
+            }
+
+            50% {
+                transform: scale(1.22);
+                text-shadow: 0 0 22px rgba(251, 113, 133, 0.95);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .ceja,
+            .verso,
+            .separador,
+            .firma {
+                opacity: 1 !important;
+                transform: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <canvas id="lienzo" width="680" height="680" aria-hidden="true"></canvas>
+
+        <article class="poema" aria-label="Poema para Nayjaby">
+            <p class="ceja">✦ Para ti, Nayjaby ✦</p>
+            <p class="verso" style="--d: 0.75s;">Si perdiera la memoria</p>
+            <p class="verso" style="--d: 1.45s;">tu linda carita volvería a enamorar</p>
+            <p class="verso" style="--d: 2.15s;">mi corazón,</p>
+            <p class="separador" aria-hidden="true">♡</p>
+            <p class="verso" style="--d: 3.15s;">y si tuviera que elegir una cosa bella,</p>
+            <p class="verso verso-final" style="--d: 3.95s;">te elegiría a ti sin razón.</p>
+            <p class="firma">— JR</p>
+        </article>
+    </main>
+
+    <script>
+        (() => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('embebido') || window.self !== window.top) {
+                document.body.classList.add('embebido');
+            }
+
+            const W = 680;
+            const H = 680;
+            const CX = W * 0.5;
+            const CY = H * 0.455;
+            const SEED = 29;
+
+            const canvas = document.getElementById('lienzo');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const offscreen = document.createElement('canvas');
+            offscreen.width = W;
+            offscreen.height = H;
+            const offCtx = offscreen.getContext('2d');
+            const imgData = offCtx.createImageData(W, H);
+            const buf = imgData.data;
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+            function createRng(seed) {
+                let a = seed >>> 0;
+                return function rand() {
+                    a |= 0;
+                    a = (a + 0x6D2B79F5) | 0;
+                    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            const rng = createRng(SEED);
+
+            function smoothstep(x, a, b) {
+                const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+                return t * t * (3 - 2 * t);
+            }
+
+            function pickPal(pal) {
+                return pal[Math.floor(rng() * pal.length)];
+            }
+
+            const HEART_PAL = [
+                [251, 113, 133],
+                [244, 114, 182],
+                [216, 180, 254],
+                [253, 224, 138]
+            ];
+            const HALO_PAL = [
+                [192, 132, 252],
+                [249, 168, 212],
+                [253, 230, 138]
+            ];
+            const SPARKLE_PAL = [
+                [255, 238, 175],
+                [255, 200, 230],
+                [225, 210, 255]
+            ];
+
+            // Corazón puntillista paramétrico enmarcandolo con amplitud para no tocar el texto
+            const heartDots = [];
+            const layers = [
+                { scale: 17.8, count: 620, alpha: 0.78, spread: 7 },
+                { scale: 18.8, count: 280, alpha: 0.34, spread: 13 }
+            ];
+            for (const layer of layers) {
+                for (let i = 0; i < layer.count; i++) {
+                    const u = i / layer.count;
+                    const t = u * Math.PI * 2;
+                    const hx = 16 * Math.pow(Math.sin(t), 3);
+                    const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                    const jx = (rng() - 0.5) * layer.spread;
+                    const jy = (rng() - 0.5) * layer.spread;
+                    heartDots.push({
+                        x: CX + hx * layer.scale + jx,
+                        y: CY - hy * layer.scale + jy,
+                        reveal: u,
+                        col: pickPal(HEART_PAL),
+                        alpha: layer.alpha * (0.65 + 0.35 * rng()),
+                        twinkle: rng() * Math.PI * 2,
+                        size: rng() > 0.72 ? 2 : 1
+                    });
+                }
+            }
+
+            // Halo circular sutil de polvo estelar
+            const haloDots = [];
+            for (let i = 0; i < 360; i++) {
+                const ang = (i / 360) * Math.PI * 2 + (rng() - 0.5) * 0.04;
+                const rad = H * 0.455 + (rng() - 0.5) * 14;
+                haloDots.push({
+                    x: CX + Math.cos(ang) * rad,
+                    y: H * 0.5 + Math.sin(ang) * rad,
+                    reveal: rng(),
+                    col: pickPal(HALO_PAL),
+                    alpha: 0.16 + 0.28 * rng(),
+                    twinkle: rng() * Math.PI * 2,
+                    size: rng() > 0.88 ? 2 : 1
+                });
+            }
+
+            // Destellos flotantes alrededor
+            const sparkles = Array.from({ length: 120 }, () => {
+                const ang = rng() * Math.PI * 2;
+                const rad = (0.28 + 0.72 * Math.pow(rng(), 0.75)) * (H * 0.46);
+                return {
+                    x: CX + Math.cos(ang) * rad,
+                    y: H * 0.5 + Math.sin(ang) * rad,
+                    vx: (rng() - 0.5) * 4.5,
+                    vy: -(4 + rng() * 8),
+                    phase: rng() * Math.PI * 2,
+                    col: pickPal(SPARKLE_PAL),
+                    size: rng() > 0.68 ? 2 : 1
+                };
+            });
+
+            function clearBuffer() {
+                buf.fill(0);
+            }
+
+            function addPixel(px, py, r, g, b, weight) {
+                if (px < 0 || px >= W || py < 0 || py >= H) return;
+                const idx = (py * W + px) * 4;
+                buf[idx] = Math.min(255, buf[idx] + r * weight);
+                buf[idx + 1] = Math.min(255, buf[idx + 1] + g * weight);
+                buf[idx + 2] = Math.min(255, buf[idx + 2] + b * weight);
+            }
+
+            function splatDot(x, y, col, alpha, size = 1) {
+                const ix = Math.round(x);
+                const iy = Math.round(y);
+                const r = col[0], g = col[1], b = col[2];
+
+                addPixel(ix, iy, r, g, b, alpha);
+                if (size >= 1) {
+                    const side = alpha * 0.36;
+                    addPixel(ix - 1, iy, r, g, b, side);
+                    addPixel(ix + 1, iy, r, g, b, side);
+                    addPixel(ix, iy - 1, r, g, b, side);
+                    addPixel(ix, iy + 1, r, g, b, side);
+                }
+                if (size >= 2) {
+                    const diag = alpha * 0.22;
+                    addPixel(ix - 1, iy - 1, r, g, b, diag);
+                    addPixel(ix + 1, iy - 1, r, g, b, diag);
+                    addPixel(ix - 1, iy + 1, r, g, b, diag);
+                    addPixel(ix + 1, iy + 1, r, g, b, diag);
+                }
+            }
+
+            function finalizeTransparentAlpha() {
+                for (let i = 0; i < buf.length; i += 4) {
+                    const r = buf[i];
+                    const g = buf[i + 1];
+                    const b = buf[i + 2];
+                    const m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                    if (m === 0) {
+                        buf[i + 3] = 0;
+                    } else {
+                        const scale = 255 / m;
+                        buf[i] = Math.min(255, Math.round(r * scale));
+                        buf[i + 1] = Math.min(255, Math.round(g * scale));
+                        buf[i + 2] = Math.min(255, Math.round(b * scale));
+                        buf[i + 3] = m;
+                    }
+                }
+            }
+
+            const startMs = performance.now();
+
+            function renderFrame(nowMs) {
+                clearBuffer();
+                const realTime = nowMs * 0.001;
+                const elapsed = reduceMotion.matches ? 10 : Math.max(0, (nowMs - startMs) * 0.001);
+                const heartProg = smoothstep(elapsed, 0.0, 2.3);
+                const haloProg = smoothstep(elapsed, 0.2, 3.0);
+                const pulse = reduceMotion.matches ? 1 : (1 + 0.016 * Math.sin(realTime * 2.1));
+
+                if (haloProg > 0.01) {
+                    for (const d of haloDots) {
+                        if (d.reveal > haloProg) continue;
+                        const tw = 0.62 + 0.38 * Math.sin(realTime * 1.9 + d.twinkle);
+                        splatDot(d.x, d.y, d.col, d.alpha * haloProg * tw, d.size);
+                    }
+                }
+
+                if (heartProg > 0.01) {
+                    for (const d of heartDots) {
+                        if (d.reveal > heartProg) continue;
+                        const tw = 0.68 + 0.32 * Math.sin(realTime * 2.6 + d.twinkle);
+                        const px = CX + (d.x - CX) * pulse;
+                        const py = CY + (d.y - CY) * pulse;
+                        splatDot(px, py, d.col, d.alpha * tw, d.size);
+                    }
+                }
+
+                for (const sp of sparkles) {
+                    const px = ((sp.x + sp.vx * realTime) % W + W) % W;
+                    const py = ((sp.y + sp.vy * realTime) % H + H) % H;
+                    const tw = 0.4 + 0.6 * Math.sin(realTime * 2.5 + sp.phase);
+                    splatDot(px, py, sp.col, 0.62 * tw, sp.size);
+                }
+
+                finalizeTransparentAlpha();
+                offCtx.putImageData(imgData, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                ctx.drawImage(offscreen, 0, 0, W, H);
+            }
+
+            function tick(nowMs) {
+                renderFrame(nowMs);
+                if (!reduceMotion.matches) {
+                    requestAnimationFrame(tick);
+                }
+            }
+
+            requestAnimationFrame(tick);
+        })();
+    </script>
+</body>
+
+</html>

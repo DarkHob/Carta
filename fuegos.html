@@ -46,11 +46,16 @@
 
         body.embebido main {
             padding: 0;
+            min-height: 0;
+            overflow: hidden;
         }
 
         body.embebido canvas {
-            width: 100%;
-            height: 100%;
+            width: min(100vw, 100dvh);
+            height: min(100vw, 100dvh);
+            max-width: 100%;
+            max-height: 100%;
+            aspect-ratio: 1;
             object-fit: contain;
             border-radius: 0;
         }

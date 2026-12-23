@@ -48,11 +48,16 @@
 
         body.embebido main {
             padding: 0;
+            min-height: 0;
+            overflow: hidden;
         }
 
         body.embebido canvas {
-            width: 100%;
-            height: 100%;
+            width: min(100vw, 100dvh);
+            height: min(100vw, 100dvh);
+            max-width: 100%;
+            max-height: 100%;
+            aspect-ratio: 1;
             object-fit: contain;
             border-radius: 0;
             box-shadow: none;
@@ -536,7 +541,7 @@
             };
             const PHRASE_ASCII_CHARS = ['#', '*', '+', ':', '@'];
             const phraseDots = (() => {
-                const cell = 4.9;
+                const cell = 5.6;
                 const charGap = 1.5;
                 const spaceCols = 3.2;
                 let totalCols = 0;
@@ -549,7 +554,7 @@
                 }
 
                 const startX = CX - (totalCols * cell) * 0.5;
-                const startY = H * 0.885;
+                const startY = H * 0.875;
                 const pts = [];
                 let colCursor = 0;
 
@@ -847,7 +852,7 @@
                 }
 
                 // 9. Mensaje "ESTO ES PARA TI" debajo del ramo al terminar de crecer
-                const phraseProg = smoothstep(simTime, 13.5, 17.5);
+                const phraseProg = smoothstep(simTime, 11.5, 16.5);
                 if (phraseProg > 0.01) {
                     for (const pd of phraseDots) {
                         if (pd.reveal > phraseProg) continue;
@@ -864,7 +869,7 @@
 
                 if (phraseProg > 0.01) {
                     ctx.save();
-                    ctx.font = '700 6px ui-monospace, "Cascadia Mono", Consolas, monospace';
+                    ctx.font = '700 6.8px ui-monospace, "Cascadia Mono", Consolas, monospace';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     for (const pd of phraseDots) {
@@ -881,7 +886,7 @@
 
             const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
             let simTime = reduceMotion.matches ? TOTAL_T : 0;
-            const speed = 1.5;
+            const speed = 2.6;
             let lastMs = performance.now();
 
             function tick(nowMs) {
